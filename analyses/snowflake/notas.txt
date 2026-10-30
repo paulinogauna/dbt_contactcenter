@@ -1,0 +1,51 @@
+ok, del dominio 2, generame 40 preguntas de examen muy dificiles, con distractores tipicos del examen, que examinen casos reales con mucho texto como en el examen, muy complejos, en español, donde al menos 2 de las posibles opciones sean realmente plausibles y sea dificil detectar la correcta, en español, donde tengamos preguntas de seleccionar todas las respuestas correctas, estas tienen q tener 5 opciones, donde dentro de las preguntas encontremos practica de usos de parametros, comandos, funciones, vistas, todo lo utilizado en este modulo, no me muestres las respuestas, las vamos repasando cada 10 preguntas, evaluamos las respuestas y errores, lo mas complejo que puedas
+The Exam Experience & The Logic of Guessing
+To be completely honest, the exam was crazy difficult. While I was sitting there answering the questions, I was definitely sure I was going to fail it. The phrasing can be highly ambiguous, and multiple choices look almost identical.
+
+After checking in with multiple engineering peers at my company who took it recently, it turns out it was a very similar experience for them as well—everyone feels like they are failing while taking it, but if you did the prep, the score will reflect it.
+
+A major takeaway from the exam itself is that about 70% of the test comes down to cross-elimination. It's not really a test where you are going to know the exact answers out of pure memory; instead, you are going to be making a highly educated guess on most of it.
+
+For instance, there were probably about 8 questions where I straight up didn't know anything about the topic they were asking me. I just had to put in the mental effort to deduce the right answer using intensive logic built from the architectural concepts learned during prep.
+
+Example of this logic: I learned during studying that ACCOUNT_USAGE always houses the most specific administrative views. So, if a question pops up asking where exactly you would go to audit the login history of your users, you can use deduction to skip the generic answers and hunt for the option that represents the absolute most specific view name related to that exact task.
+
+However, there were a couple of straight SQL syntax questions on the exam. While you shouldn't obsess over memorizing every command, definitely spend some time getting familiar with core Snowflake syntax and commands since it will come up.
+
+Questions regarding warehouses (like cache types, auto_suspend settings, multi-cluster, size, type) make up basically. half the exam. Learn warehouses inside and out.
+
+Few questions on DMFs/Telemetry.
+Several questions on features to use to optimize query performance - they give you a scenario and you have to differentiate between different features, like multi-cluster warehouses, SOS, QAS, using a materialized view, etc.
+
+Which edition of Snowflake should I get if I want these features? (list of 3 features)
+
+Then, for every day, I asked it to create a dedicated study file covering key points, syntax, comparisons, exam traps, tricks, most important concepts, edge cases, 25–30 hard MCQs, and open-ended questions.  For last day, it automatically created flash cards, exam traps which were missed on practice and master cheat sheet.
+
+
+I asked Copilot to create two practice exams for me — one hard and one ultra-hard. Based on those exams, I also had it design a 10-day study plan focused on each topic. For each day, I asked it to include: Complex subtopics in bullet points, Common exam traps and tricky scenarios, Comparisons between services/features, 25–30 MCQs for practice, Subjective questions with detailed answers This approach really helped me build confidence for the actual exam
+
+Several questions simply had the answer "use a multi-cluster warehouse" because the scenario included a team needing to handle many concurrent queries.
+
+At least 10 domain 5 questions.
+
+There were some hard questions:
+
+something regarding SCD(slowly changing dimensions) Type 2, which I have no idea about
+
+If you drop a table in schema with retention time of 90 days, then change the schema's retention time to 1 day, how long will the table last in time travel? (90 DAYS)
+
+And a lot of questions where you have to narrow it down and guess between 2 or even 3 options.
+
+Tips:
+
+Know what every item on the Snowflake official study guide does, and how to compare them with other similar items. (i.e. when to use COPY INTO or SnowPipe, a dynamic table vs materialized views, etc.). If you can do this (ESPECIALLY FOR WAREHOUSES), you will be able to at least deduce ~80% of the exam.
+
+For example, in the last exam there was a question about the parameter to set the expiration time of a pre-signed URL. I had no idea and only found out it was expiration_time after I got home. Do I really need to memorize every single parameter like this?
+
+SNOWSIGHT- con account roles, que roles pueden acceder a billing monitoring, account monitoring, sql execuciones, etc
+snowsql - limitaciones, cuando usar y cdo no, que aparezca como opción en preguntas
+snowpark
+snowcd (connectivity diagnotics) - 2 funciones system$allowlist; system$allowlist_private_link
+
+TXMD8
+TZXM7

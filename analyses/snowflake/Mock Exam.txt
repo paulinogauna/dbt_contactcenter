@@ -1,0 +1,1001 @@
+Pregunta 1 (D1.4, Warehouses) [Selección única]
+FinData S.A. tiene 180 analistas que usan un tablero de Tableau conectado al warehouse BI_WH (tamaño MEDIUM). Todos los días entre las 9:00 y las 10:30 los usuarios dicen que el tablero "tarda en arrancar". En el Query Profile, cada consulta individual se ejecuta en menos de 2 segundos, pero QUERY_HISTORY muestra valores altos en QUEUED_OVERLOAD_TIME. Fuera de ese horario el uso es mínimo. La cuenta es Enterprise y el CFO pide la solución que resuelva el problema con el menor costo de créditos fuera del pico.
+¿Qué debería hacer el administrador?
+A. Cambiar BI_WH a XLARGE y configurar AUTO_SUSPEND = 60.
+B. Configurar BI_WH como multi-cluster con MIN_CLUSTER_COUNT = 1, MAX_CLUSTER_COUNT = 4 y SCALING_POLICY = STANDARD.
+C. Configurar BI_WH como multi-cluster con MIN_CLUSTER_COUNT = 4, MAX_CLUSTER_COUNT = 4.
+D. Habilitar Query Acceleration Service con QUERY_ACCELERATION_MAX_SCALE_FACTOR = 8.
+
+Pregunta 2 (D1.1, Ediciones) [Selección única]
+Una aseguradora de salud de EE. UU. va a migrar a Snowflake. Seguridad pide: (1) conectividad privada desde su VPC de AWS sin pasar por internet público, (2) que la clave maestra combine una clave gestionada por el cliente con la de Snowflake, y (3) warehouses multi-cluster para su portal de afiliados. Además, almacenarán PHI y quieren el costo de edición más bajo posible.
+¿Cuál es la edición mínima que cumple todo?
+A. Standard
+B. Enterprise
+C. Business Critical
+D. Virtual Private Snowflake (VPS)
+
+Pregunta 3 (D1.3, Jerarquía de parámetros) [Selección única]
+El ACCOUNTADMIN configura STATEMENT_TIMEOUT_IN_SECONDS = 7200 a nivel de cuenta. El warehouse ETL_WH tiene STATEMENT_TIMEOUT_IN_SECONDS = 900. Un ingeniero ejecuta en su sesión ALTER SESSION SET STATEMENT_TIMEOUT_IN_SECONDS = 3600; y lanza en ETL_WH un INSERT ... SELECT que tarda unos 40 minutos.
+¿Qué ocurre?
+A. Termina sin problemas, porque el parámetro de sesión tiene prioridad sobre el de warehouse.
+B. Se cancela a los 15 minutos, porque cuando el parámetro está definido en warehouse y en sesión se aplica el menor.
+C. Se cancela a los 60 minutos, porque el nivel de sesión siempre gana.
+D. Termina sin problemas, porque el valor de cuenta (7200) es el máximo y los demás lo heredan.
+
+Pregunta 4 (D4.3/D1, Caché) [Seleccione 2 de 5]
+Un analista ejecuta a las 10:00 la consulta
+SELECT region, SUM(monto) FROM ventas WHERE fecha >= '2026-01-01' GROUP BY region;
+y a las 10:20 otro usuario con el mismo rol ejecuta exactamente el mismo texto. Entre una y otra no hubo DML sobre ventas. El warehouse se suspendió a las 10:10 por AUTO_SUSPEND.
+¿Cuáles dos afirmaciones son correctas?
+A. La segunda ejecución puede usar la caché de resultados aunque el warehouse esté suspendido.
+B. La segunda ejecución reanuda el warehouse obligatoriamente para leer la caché local de disco.
+C. Si la consulta tuviera CURRENT_TIMESTAMP() en el SELECT, no podría reutilizar la caché de resultados.
+D. La caché de resultados solo se reutiliza si la ejecuta el mismo usuario.
+E. La caché del warehouse (SSD local) se conserva aunque el warehouse se suspenda.
+
+Pregunta 5 (D1.4, Tipos de warehouse) [Selección única]
+Un equipo de ciencia de datos ejecuta un stored procedure de Snowpark Python que entrena un modelo XGBoost en memoria sobre 60 millones de filas usando un solo nodo. En un warehouse estándar LARGE el procedimiento falla por falta de memoria. Las consultas SQL del equipo funcionan bien.
+¿Qué recomendación es la más adecuada?
+A. Pasar el warehouse a multi-cluster con MAX_CLUSTER_COUNT = 3.
+B. Usar un warehouse Snowpark-optimized de tamaño MEDIUM o mayor para el entrenamiento.
+C. Habilitar Query Acceleration Service.
+D. Cambiar a warehouse Standard Gen2 X4LARGE.
+
+Pregunta 6 (D1.5, Tipos de tabla) [Selección única]
+Un pipeline recarga todos los días una tabla de staging de 3 TB que se puede reconstruir completa desde S3. Varios jobs, en distintas sesiones, la leen durante el día. FinOps quiere evitar los costos de almacenamiento de Fail-safe, pero la tabla tiene que existir más allá de la sesión que la crea.
+¿Qué tipo de tabla es el más apropiado?
+A. Temporal
+B. Transitoria
+C. Permanente con DATA_RETENTION_TIME_IN_DAYS = 0
+D. Externa
+
+Pregunta 7 (D5/D1, Retención) [Selección única]
+El esquema RAW tiene DATA_RETENTION_TIME_IN_DAYS = 90 (cuenta Enterprise) y la tabla RAW.EVENTOS no tiene el parámetro definido explícitamente. El lunes se ejecuta DROP TABLE RAW.EVENTOS; y el martes se ejecuta ALTER SCHEMA RAW SET DATA_RETENTION_TIME_IN_DAYS = 1;.
+¿Durante cuánto tiempo, desde el DROP, se puede hacer UNDROP TABLE RAW.EVENTOS?
+A. 1 día
+B. 2 días
+C. 90 días
+D. 97 días
+
+Pregunta 8 (D4.1/D1.4, Query Profile) [Selección única]
+Una consulta con varios JOIN y un ORDER BY sobre 4.000 millones de filas tarda 47 minutos en un warehouse MEDIUM. El Query Profile muestra "Bytes spilled to local storage: 210 GB" y "Bytes spilled to remote storage: 95 GB". El pruning es bueno (escanea el 4% de las particiones) y no hay cola.
+¿Cuál es la acción más efectiva?
+A. Agregar una clustering key sobre las columnas del JOIN.
+B. Escalar verticalmente el warehouse (por ejemplo, a XLARGE).
+C. Convertir el warehouse a multi-cluster.
+D. Habilitar Search Optimization Service en las tablas.
+
+Pregunta 9 (D1.5, Iceberg) [Selección única]
+Una empresa quiere guardar sus datos en formato Parquet abierto en su propio bucket de S3, para que también Spark los pueda leer. Al mismo tiempo, en Snowflake necesita DML completo (INSERT, UPDATE, MERGE), Time Travel y que Snowflake gestione el ciclo de vida de los metadatos sin un catálogo externo.
+¿Qué opción cumple todo?
+A. Tabla externa con AUTO_REFRESH = TRUE.
+B. Tabla Apache Iceberg con Snowflake como catálogo y un external volume.
+C. Tabla Apache Iceberg con catálogo externo (AWS Glue) mediante catalog integration.
+D. Tabla permanente y descarga periódica con COPY INTO @stage en Parquet.
+
+Pregunta 10 (D1.6, Cortex) [Seleccione 2 de 5]
+Una minorista quiere: (1) que los gerentes hagan preguntas en lenguaje natural sobre tablas de ventas estructuradas y reciban SQL correcto y basado en definiciones de negocio, y (2) un chatbot que responda con base en 50.000 PDFs de manuales de producto ya parseados, usando búsqueda híbrida (vectorial + palabras clave).
+¿Qué dos componentes deberían usar?
+A. Cortex Analyst con un modelo o vista semántica.
+B. Cortex Search Service sobre el texto de los manuales.
+C. AI_CLASSIFY sobre las tablas de ventas.
+D. Search Optimization Service sobre los PDFs.
+E. AI_SENTIMENT sobre los manuales.
+
+🔑 Clave de respuestas: Bloque 1
+(Ponla en una página aparte de tu archivo.)
+
+#	Resp.	Por qué
+1	B	El problema es concurrencia (cola), no complejidad. Con auto-scale de 1 a 4 se agregan clusters solo en el pico. A agranda el warehouse para algo que no es complejidad; C cobra 4 clusters todo el día; QAS no resuelve las colas.
+2	C	PrivateLink, Tri-Secret Secure y PHI/HIPAA requieren Business Critical (que ya incluye multi-cluster). VPS sirve, pero no es la mínima.
+3	B	Si está definido en warehouse y en sesión, se aplica el menor valor distinto de cero: 900 s.
+4	A, C	La caché de resultados vive en la capa de servicios en la nube (no necesita warehouse) y se comparte entre usuarios con el mismo rol. Las funciones no deterministas impiden reutilizarla. La caché SSD se pierde al suspender el warehouse.
+5	B	Snowpark-optimized da mucha más memoria por nodo para ML en un solo nodo. Multi-cluster es para concurrencia y un warehouse más grande no da más memoria a un proceso de un solo nodo de forma eficiente.
+6	B	La transitoria persiste entre sesiones y no tiene Fail-safe. La temporal muere con la sesión, la permanente siempre tiene Fail-safe de 7 días y la externa no es una tabla de staging gestionada.
+7	C	El objeto eliminado conserva la retención que tenía al momento del DROP, aunque después se cambie la del esquema.
+8	B	El volcado a almacenamiento remoto indica falta de memoria o disco local, y se resuelve con scale up. El pruning ya es bueno y no hay cola.
+9	B	Iceberg gestionado por Snowflake ofrece formato abierto en tu bucket, DML completo y Time Travel. Con catálogo externo la tabla es de solo lectura en Snowflake, y la tabla externa también es de solo lectura.
+10	A, B	Cortex Analyst responde preguntas en lenguaje natural sobre datos estructurados; Cortex Search hace búsqueda híbrida sobre texto no estructurado. SOS no es búsqueda semántica.
+Van los bloques 2 y 3, que completan las preguntas del Dominio 1 (en el reparto por pesos le tocan 31 preguntas; la número 31 abrirá el Bloque 4). Cada bloque trae su propia clave de respuestas al final.
+
+Simulacro COF-C03: Bloque 2 (Preguntas 11–20)
+Pregunta 11 (D1.5, Micro-particiones) [Seleccione 2 de 5]
+Un arquitecto explica al equipo cómo guarda Snowflake la tabla TRANSACCIONES (12 TB). Un junior hace varias afirmaciones.
+¿Cuáles dos son correctas?
+A. Cada micro-partición contiene entre 50 MB y 500 MB de datos sin comprimir y se guarda en formato columnar.
+B. Un UPDATE de una sola fila modifica esa micro-partición en el mismo lugar, sin crear una nueva.
+C. Snowflake guarda en la capa de servicios metadatos por micro-partición, como el rango mín./máx. de cada columna, que se usan para el pruning.
+D. El tamaño de micro-partición se define con el parámetro MICRO_PARTITION_SIZE en CREATE TABLE.
+E. Las micro-particiones se crean solo cuando se define una clustering key.
+
+Pregunta 12 (D1.5/D4.2, Clustering) [Selección única]
+La tabla LOGS (40 TB) recibe inserts continuos desordenados en el tiempo. El 90% de las consultas filtra WHERE event_date BETWEEN .... SYSTEM$CLUSTERING_INFORMATION('LOGS','(event_date)') devuelve un average_depth de 1.850 y el Query Profile muestra "Partitions scanned 410.000 de 415.000".
+¿Cuál es la acción más apropiada?
+A. Definir CLUSTER BY (event_date) y dejar que Automatic Clustering mantenga la tabla, teniendo en cuenta que consume créditos serverless.
+B. Habilitar Search Optimization Service en event_date.
+C. Crear una vista materializada con ORDER BY event_date.
+D. Ejecutar ALTER TABLE LOGS RECLUSTER; todas las noches con un task.
+
+Pregunta 13 (D1.5, Vistas) [Selección única]
+Un proveedor quiere compartir con un cliente externo, mediante Secure Data Sharing, una vista que une PEDIDOS y CLIENTES y filtra por CURRENT_ACCOUNT(). El cliente no debe poder ver la definición SQL de la vista ni deducir datos por medio de optimizaciones del motor.
+¿Qué tipo de objeto se debe crear?
+A. Vista estándar con COMMENT = 'confidencial'.
+B. Vista materializada.
+C. Vista segura (CREATE SECURE VIEW).
+D. Vista estándar en un esquema con MANAGED ACCESS.
+
+Pregunta 14 (D1.5/D4.2, MV vs Dynamic Table) [Selección única]
+Un equipo quiere precalcular un resultado que une tres tablas (ORDENES, ITEMS, PRODUCTOS) y agrega por categoría. El resultado puede tener hasta 15 minutos de desactualización y no se quiere orquestar streams ni tasks manualmente.
+¿Qué objeto es el más adecuado?
+A. Vista materializada con REFRESH EVERY 15 MINUTES.
+B. Dynamic table con TARGET_LAG = '15 minutes'.
+C. Vista segura con caché de resultados.
+D. Vista materializada sobre una vista estándar que hace los JOIN.
+
+Pregunta 15 (D1.5, Dynamic tables) [Selección única]
+Un pipeline tiene DT_BRONZE → DT_SILVER → DT_GOLD. Solo DT_GOLD la consume el negocio, con un requisito de frescura de 30 minutos. El ingeniero quiere que las tablas intermedias se actualicen únicamente cuando lo necesite la tabla siguiente, para ahorrar créditos.
+¿Qué configuración corresponde?
+A. TARGET_LAG = '30 minutes' en las tres tablas.
+B. TARGET_LAG = DOWNSTREAM en DT_BRONZE y DT_SILVER, y TARGET_LAG = '30 minutes' en DT_GOLD.
+C. TARGET_LAG = DOWNSTREAM en las tres tablas.
+D. REFRESH_MODE = INCREMENTAL en DT_GOLD y un task programado para las demás.
+
+Pregunta 16 (D1.2, Herramientas) [Selección única]
+Un equipo de DevOps quiere, desde su pipeline de CI/CD en GitHub Actions, desplegar una app de Streamlit in Snowflake y una Native App definidas en un archivo de proyecto, gestionar conexiones con perfiles y ejecutar SQL. Quiere la herramienta de línea de comandos actual y recomendada por Snowflake.
+¿Cuál deberían usar?
+A. SnowSQL
+B. Snowflake CLI (snow)
+C. SnowCD
+D. La extensión de VS Code, invocada desde el pipeline
+
+Pregunta 17 (D1.2/D3.1, Interfaces) [Seleccione 2 de 5]
+Una analista intenta subir un CSV local de 300 MB a un stage interno con nombre ejecutando PUT file://C:\datos\ventas.csv @mi_stage; en una hoja de trabajo SQL de Snowsight, y recibe un error.
+¿Cuáles dos alternativas le permiten cargar ese archivo?
+A. Ejecutar el mismo PUT desde Snowflake CLI o SnowSQL en su máquina.
+B. Ejecutar el PUT desde Snowsight cambiando al rol ACCOUNTADMIN.
+C. Usar la carga de archivos de la interfaz de Snowsight (subir archivos al stage o cargar datos en una tabla).
+D. Ejecutar COPY INTO mi_tabla FROM 'file://C:\datos\ventas.csv';.
+E. Ejecutar GET en lugar de PUT desde la hoja de trabajo.
+
+Pregunta 18 (D1.3, Secuencias) [Selección única]
+Una tabla usa ID NUMBER DEFAULT seq_pedidos.NEXTVAL. Auditoría detecta que faltan valores (1, 2, 5, 9…) y pide garantizar IDs consecutivos sin huecos.
+¿Qué respuesta es correcta?
+A. Basta con ALTER SEQUENCE seq_pedidos SET ORDER; para garantizar que no haya huecos.
+B. Las secuencias de Snowflake garantizan valores únicos, pero no la ausencia de huecos; si se necesita un número consecutivo, hay que calcularlo, por ejemplo con ROW_NUMBER().
+C. Usar AUTOINCREMENT en lugar de una secuencia elimina los huecos.
+D. Los huecos indican un error; hay que recrear la secuencia con INCREMENT = 1.
+
+Pregunta 19 (D1.3, UDF vs procedimiento) [Seleccione 2 de 5]
+Un ingeniero tiene que elegir entre una UDF y un stored procedure para una lógica de Python que debe (1) ejecutar CREATE TABLE y MERGE dinámicos y (2) ejecutarse con los privilegios del rol propietario, sin dar acceso directo a las tablas al rol que la invoca.
+¿Cuáles dos afirmaciones son correctas?
+A. Un stored procedure se invoca con CALL y puede ejecutar DDL y DML.
+B. Una UDF escalar se puede usar dentro de un SELECT y puede ejecutar DDL.
+C. Un procedimiento con EXECUTE AS OWNER se ejecuta con los privilegios del rol propietario.
+D. Las UDF solo pueden escribirse en SQL o JavaScript.
+E. Un stored procedure devuelve siempre una tabla y se usa en la cláusula FROM.
+
+Pregunta 20 (D1.1, Capa de servicios en la nube) [Selección única]
+En un día dado, los warehouses de una cuenta consumen 200 créditos y la capa de servicios en la nube consume 26 créditos (compilación, metadatos, etc.).
+¿Cuántos créditos de servicios en la nube se facturan ese día?
+A. 26
+B. 20
+C. 6
+D. 0, porque los servicios en la nube nunca se facturan
+
+🔑 Clave de respuestas: Bloque 2
+#	Resp.	Por qué
+11	A, C	Las micro-particiones son inmutables (B es falsa), el usuario no controla su tamaño (D) y existen siempre, con o sin clustering key (E).
+12	A	La profundidad de clustering es alta y el pruning es casi nulo en filtros por rango: corresponde una clustering key sobre event_date. SOS es para búsquedas puntuales, las MV no admiten ORDER BY para esto y el comando RECLUSTER manual está deprecado.
+13	C	La vista segura oculta la definición y evita optimizaciones que filtren datos; es la vista que se comparte en Secure Data Sharing.
+14	B	Las MV no admiten JOIN (solo usan una tabla) y no tienen REFRESH EVERY. Las dynamic tables admiten JOIN y se refrescan según el TARGET_LAG.
+15	B	DOWNSTREAM refresca las tablas intermedias solo cuando lo requiere la siguiente. Si todas tienen DOWNSTREAM (opción C), nada fija la frescura.
+16	B	Snowflake CLI es la herramienta actual (proyectos, Streamlit, Native Apps, perfiles de conexión). SnowSQL es legacy y SnowCD solo diagnostica conectividad.
+17	A, C	PUT no se puede ejecutar desde las hojas de trabajo de Snowsight, sino desde un cliente (CLI, SnowSQL, drivers). Snowsight sí permite subir archivos por la interfaz. COPY no lee archivos locales.
+18	B	Las secuencias no garantizan valores sin huecos, y AUTOINCREMENT también usa secuencias.
+19	A, C	Las UDF no ejecutan DDL, admiten Python, Java y Scala además de SQL y JavaScript, y los procedimientos no se usan en el FROM.
+20	C	Solo se factura lo que supera el 10% del cómputo diario de warehouses: 26 − 20 = 6.
+Simulacro COF-C03: Bloque 3 (Preguntas 21–30)
+Pregunta 21 (D1.4, Sintaxis Gen2) [Selección única]
+Un administrador quiere crear un warehouse estándar de segunda generación de tamaño MEDIUM para cargas DML intensivas.
+¿Qué sentencia es correcta?
+A. CREATE WAREHOUSE wh_gen2 WAREHOUSE_SIZE = MEDIUM GENERATION = 2;
+B. CREATE WAREHOUSE wh_gen2 WAREHOUSE_SIZE = MEDIUM RESOURCE_CONSTRAINT = STANDARD_GEN_2;
+C. CREATE WAREHOUSE wh_gen2 WAREHOUSE_TYPE = 'SNOWPARK-OPTIMIZED' WAREHOUSE_SIZE = MEDIUM;
+D. CREATE WAREHOUSE wh_gen2 WAREHOUSE_SIZE = MEDIUM RESOURCE_CONSTRAINT = MEMORY_16X;
+
+Pregunta 22 (D1.4, Política de escalado) [Selección única]
+El warehouse multi-cluster REPORTES_WH (de 1 a 6 clusters) ejecuta informes batch nocturnos. El negocio acepta que los informes esperen unos minutos en cola, pero FinOps detectó que se encienden clusters adicionales que trabajan muy poco tiempo antes de apagarse.
+¿Qué cambio reduce el consumo sin eliminar la capacidad de escalar?
+A. ALTER WAREHOUSE REPORTES_WH SET SCALING_POLICY = ECONOMY;
+B. ALTER WAREHOUSE REPORTES_WH SET MIN_CLUSTER_COUNT = 6;
+C. ALTER WAREHOUSE REPORTES_WH SET MAX_CONCURRENCY_LEVEL = 1;
+D. ALTER WAREHOUSE REPORTES_WH SET SCALING_POLICY = STANDARD;
+
+Pregunta 23 (D1.4/D2.3, Facturación) [Selección única]
+Un warehouse XSMALL con AUTO_SUSPEND = 60 está suspendido. Un usuario ejecuta una consulta que tarda 10 segundos y luego no hay más actividad hasta que el warehouse se suspende.
+¿Cuánto tiempo de cómputo se factura, aproximadamente?
+A. 10 segundos
+B. 60 segundos
+C. Unos 70 segundos (10 s de ejecución más 60 s inactivo antes de suspenderse)
+D. 1 hora completa
+
+Pregunta 24 (D1.4, Cálculo de créditos) [Selección única]
+Durante una ventana de carga: el warehouse A (LARGE) funciona 30 minutos, y el warehouse B (MEDIUM, multi-cluster) funciona 20 minutos con 3 clusters activos todo el tiempo.
+¿Cuántos créditos se consumen en total?
+A. 6
+B. 8
+C. 12
+D. 16
+
+Pregunta 25 (D1.4, Cargas de trabajo) [Selección única]
+En una cuenta, los procesos ETL de las 8:00 (COPY y MERGE pesados) comparten el warehouse SHARED_WH (XLARGE) con los tableros de BI del equipo comercial. En ese horario los tableros se vuelven lentos e impredecibles, y el resto del día el XLARGE está sobredimensionado.
+¿Cuál es la mejor práctica recomendada?
+A. Subir SHARED_WH a 2XLARGE.
+B. Separar las cargas: un warehouse dedicado para ETL y otro para BI, cada uno con su tamaño y su configuración de escalado.
+C. Activar QAS en SHARED_WH.
+D. Programar las consultas de BI con tasks para que no coincidan con el ETL.
+
+Pregunta 26 (D1.1, Arquitectura) [Seleccione 3 de 5]
+¿Cuáles tres responsabilidades corresponden a la capa de servicios en la nube?
+A. Autenticación y control de acceso.
+B. Gestión de metadatos y del almacenamiento de micro-particiones.
+C. Análisis sintáctico y optimización de consultas.
+D. Ejecución de los JOIN y las agregaciones de la consulta.
+E. Mantenimiento de la caché SSD local con los datos leídos.
+
+Pregunta 27 (D1.3, Jerarquía de objetos) [Seleccione 2 de 5]
+Un auditor pide listar los objetos que existen a nivel de cuenta, es decir, que no pertenecen a ninguna base de datos ni esquema.
+¿Cuáles dos cumplen esa condición?
+A. Virtual warehouse
+B. Storage integration
+C. Stage interno con nombre
+D. File format
+E. Stream
+
+Pregunta 28 (D1.6, Streamlit in Snowflake) [Selección única]
+Un ingeniero con el rol APP_OWNER (que tiene SELECT sobre FINANZAS.NOMINA) crea una app de Streamlit in Snowflake que muestra esos datos, y da USAGE sobre la app al rol GERENTES, que no tiene acceso directo a la tabla.
+¿Qué ocurre cuando un gerente abre la app?
+A. Recibe un error, porque la app se ejecuta con los privilegios de quien la abre.
+B. Ve los datos, porque las apps de Streamlit in Snowflake se ejecutan con los privilegios del propietario.
+C. Ve los datos solo si activa sus roles secundarios.
+D. Ve los datos enmascarados automáticamente.
+
+Pregunta 29 (D1.5, Tablas temporales) [Selección única]
+En VENTAS.PUBLIC existe la tabla permanente CLIENTES. En una sesión, un usuario ejecuta CREATE TEMPORARY TABLE VENTAS.PUBLIC.CLIENTES AS SELECT * FROM stg_clientes WHERE 1=0; y luego SELECT COUNT(*) FROM VENTAS.PUBLIC.CLIENTES;.
+¿Qué resultado obtiene?
+A. Un error por nombre duplicado.
+B. El conteo de la tabla permanente.
+C. 0, porque en esa sesión la tabla temporal tiene prioridad sobre la permanente con el mismo nombre.
+D. La suma de ambas tablas.
+
+Pregunta 30 (D1.6, Snowflake ML) [Selección única]
+Un equipo entrenó un modelo con Snowpark ML y quiere versionarlo, guardar sus métricas y ejecutar inferencia directamente desde SQL (SELECT modelo!PREDICT(...)), con control de acceso por RBAC.
+¿Qué capacidad deben usar?
+A. Snowflake Model Registry
+B. Cortex Analyst
+C. Una función externa con un endpoint en SageMaker
+D. Feature Store
+
+🔑 Clave de respuestas: Bloque 3
+#	Resp.	Por qué
+21	B	Gen2 se crea con RESOURCE_CONSTRAINT = STANDARD_GEN_2. MEMORY_16X y SNOWPARK-OPTIMIZED son para warehouses Snowpark-optimized, y GENERATION no existe.
+22	A	ECONOMY solo enciende un cluster nuevo si hay carga para mantenerlo ocupado unos 6 minutos, y prefiere mantener las consultas en cola. STANDARD es el comportamiento actual.
+23	C	La facturación es por segundo con un mínimo de 60 s por cada reanudación, y el tiempo inactivo antes de suspenderse también se cobra.
+24	B	A: LARGE (8 créditos/h) × 0,5 h = 4. B: MEDIUM (4 créditos/h) × 3 clusters × 1/3 h = 4. Total: 8.
+25	B	Separar las cargas distintas en warehouses distintos es una buena práctica oficial (aislamiento y tamaño adecuado para cada una).
+26	A, B, C	Los JOIN y la caché SSD corresponden a la capa de cómputo.
+27	A, B	Stages, file formats y streams son objetos de esquema.
+28	B	Streamlit in Snowflake usa los privilegios del propietario (owner's rights).
+29	C	La tabla temporal "tapa" a la permanente con el mismo nombre durante la sesión. Es una trampa típica.
+30	A	Model Registry permite versionar el modelo, guardar métricas e invocarlo con métodos desde SQL. Feature Store gestiona features, no modelos.
+Van los bloques 4 y 5. Con ellos termina el Dominio 1 (pregunta 31) y quedan 19 de las 20 preguntas del Dominio 2; la número 51 abrirá el Bloque 6. Cada bloque trae su clave al final.
+
+Simulacro COF-C03: Bloque 4 (Preguntas 31–40)
+Pregunta 31 (D1.6, Funciones SQL de IA) [Selección única]
+Un centro de soporte recibe 40.000 tickets por día en la columna TICKETS.DESCRIPCION. Quiere asignar a cada ticket una de las categorías ['Facturación','Técnico','Envío','Otro'] directamente en SQL, sin entrenar modelos ni salir de Snowflake.
+¿Qué función es la más adecuada?
+A. AI_SENTIMENT(descripcion)
+B. AI_CLASSIFY(descripcion, ['Facturación','Técnico','Envío','Otro'])
+C. AI_EXTRACT(descripcion, ['categoria'])
+D. AI_EMBED(descripcion) y un ORDER BY por similitud
+
+Pregunta 32 (D2.1, Roles de sistema) [Selección única]
+Una empresa aplica el principio de mínimo privilegio. Un nuevo miembro del equipo de identidades solo tiene que crear usuarios y roles y gestionar los roles que él cree. No debe poder otorgar privilegios sobre objetos que no le pertenecen ni ver la facturación.
+¿Qué rol de sistema se le debe asignar?
+A. ACCOUNTADMIN
+B. SECURITYADMIN
+C. USERADMIN
+D. SYSADMIN
+
+Pregunta 33 (D2.1, DAC y managed access) [Selección única]
+En el esquema FIN.REPORTES, varios ingenieros crean tablas con sus roles funcionales y luego hacen GRANT SELECT a otros equipos sin control. Seguridad quiere que solo el propietario del esquema (o un rol con MANAGE GRANTS) pueda otorgar privilegios sobre los objetos del esquema, aunque los ingenieros sigan creando objetos.
+¿Qué cambio se debe hacer?
+A. REVOKE OWNERSHIP de todas las tablas.
+B. ALTER SCHEMA FIN.REPORTES ENABLE MANAGED ACCESS;
+C. Crear una network policy para el esquema.
+D. Convertir todas las vistas en vistas seguras.
+
+Pregunta 34 (D2.1, Roles secundarios) [Seleccione 2 de 5]
+Una usuaria tiene asignados ANALISTA_VENTAS (rol primario por defecto) y ANALISTA_MKT. Ejecuta USE SECONDARY ROLES ALL; y luego CREATE TABLE tmp_campanas AS SELECT ... FROM mkt.campanas JOIN ventas.ordenes ....
+¿Cuáles dos afirmaciones son correctas?
+A. La consulta puede leer de tablas a las que accede cualquiera de sus roles, el primario o los secundarios.
+B. La tabla creada pertenece al rol ANALISTA_MKT, porque se usaron sus privilegios.
+C. La autorización para ejecutar CREATE TABLE se evalúa solo con el rol primario.
+D. Los roles secundarios no permiten combinar privilegios en una misma consulta.
+E. USE SECONDARY ROLES ALL le da también ACCOUNTADMIN de forma temporal.
+
+Pregunta 35 (D2.1, Roles de base de datos) [Seleccione 2 de 5]
+Un proveedor quiere compartir, en un único share, varias vistas seguras con distintos niveles de acceso, para que el consumidor asigne cada nivel a sus propios roles.
+¿Cuáles dos afirmaciones sobre los roles de base de datos son correctas?
+A. Se pueden agregar a un share para que el consumidor los asigne a sus roles de cuenta.
+B. Se pueden activar directamente en una sesión con USE ROLE.
+C. Su alcance es la base de datos en la que se crean.
+D. Pueden tener privilegios sobre objetos de otras bases de datos sin restricción.
+E. Reemplazan a los roles de cuenta y no se pueden otorgar a ellos.
+
+Pregunta 36 (D2.1, Future grants) [Selección única]
+El SECURITYADMIN ejecutó:
+
+GRANT SELECT ON FUTURE TABLES IN DATABASE DW TO ROLE LECTOR_DW;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA DW.STAGING TO ROLE ETL_QA;
+Luego un ingeniero crea DW.STAGING.T_NUEVA.
+¿Qué rol recibe automáticamente SELECT sobre T_NUEVA?
+A. Solo LECTOR_DW.
+B. Solo ETL_QA, porque los future grants de esquema tienen prioridad sobre los de base de datos.
+C. Ambos roles.
+D. Ninguno, porque hace falta ejecutar GRANT ... ON ALL TABLES.
+
+Pregunta 37 (D2.1, Network policies) [Selección única]
+La cuenta tiene una network policy NP_CORP que solo permite el rango IP de la oficina. El usuario de servicio SVC_AIRFLOW se conecta desde un rango de nube que no está en NP_CORP, y se le asigna la network policy NP_AIRFLOW, que solo permite ese rango.
+¿Qué ocurre cuando SVC_AIRFLOW se conecta desde la nube?
+A. Se bloquea, porque la política de cuenta siempre prevalece.
+B. Se permite, porque la política a nivel de usuario reemplaza a la de cuenta para ese usuario.
+C. Se permite solo si la IP está en ambas políticas.
+D. Se bloquea, porque un usuario no puede tener una network policy propia.
+
+Pregunta 38 (D2.1, Key-pair) [Selección única]
+SVC_DBT se autentica con key-pair. Seguridad exige rotar la clave sin interrumpir los jobs que siguen usando la clave actual durante la transición.
+¿Cuál es el procedimiento correcto?
+A. ALTER USER SVC_DBT SET RSA_PUBLIC_KEY = '<nueva>'; y reiniciar todos los jobs a la vez.
+B. ALTER USER SVC_DBT SET RSA_PUBLIC_KEY_2 = '<nueva>';, migrar los clientes y después ALTER USER SVC_DBT UNSET RSA_PUBLIC_KEY;.
+C. Crear un segundo usuario SVC_DBT2 con la nueva clave.
+D. ALTER USER SVC_DBT SET PASSWORD = ... mientras dura la transición.
+
+Pregunta 39 (D2.1, SSO y SCIM) [Seleccione 2 de 5]
+Una empresa usa Okta. Quiere que (1) los usuarios inicien sesión en Snowsight con sus credenciales corporativas y (2) que las altas y bajas de usuarios y grupos en Okta se reflejen automáticamente en Snowflake.
+¿Qué dos configuraciones se necesitan?
+A. Una security integration de tipo SAML2 para el SSO federado.
+B. Una security integration de tipo SCIM para el aprovisionamiento.
+C. Una storage integration hacia Okta.
+D. Una network policy con las IP de Okta.
+E. Una API integration con API_PROVIDER = okta.
+
+Pregunta 40 (D2.1, OAuth) [Selección única]
+Los usuarios de Power BI se conectan a Snowflake con un token emitido por Microsoft Entra ID (Azure AD), y la empresa quiere que el servidor de autorización sea su propio IdP, no Snowflake.
+¿Qué tipo de integración corresponde?
+A. Snowflake OAuth (TYPE = OAUTH, OAUTH_CLIENT = CUSTOM)
+B. External OAuth (TYPE = EXTERNAL_OAUTH, EXTERNAL_OAUTH_TYPE = AZURE)
+C. SAML2
+D. Key-pair
+
+🔑 Clave de respuestas: Bloque 4
+#	Resp.	Por qué
+31	B	AI_CLASSIFY asigna categorías predefinidas. AI_EXTRACT extrae datos del texto, no clasifica.
+32	C	USERADMIN crea usuarios y roles. SECURITYADMIN agrega MANAGE GRANTS (es más privilegio del necesario).
+33	B	En un esquema con managed access solo el propietario del esquema o un rol con MANAGE GRANTS puede otorgar privilegios.
+34	A, C	Los secundarios permiten combinar privilegios de lectura; la creación de objetos y su propiedad dependen del rol primario.
+35	A, C	Los roles de base de datos no se activan con USE ROLE: se otorgan a roles de cuenta.
+36	B	Si hay future grants a nivel de esquema, tienen prioridad y se ignoran los de base de datos para ese esquema. Es una trampa clásica.
+37	B	La política de usuario reemplaza a la de cuenta para ese usuario.
+38	B	Snowflake admite dos claves públicas (RSA_PUBLIC_KEY y RSA_PUBLIC_KEY_2) justamente para rotar sin interrupciones.
+39	A, B	SAML2 sirve para el SSO y SCIM para el aprovisionamiento automático.
+40	B	Cuando los tokens los emite un IdP externo se usa External OAuth; Snowflake OAuth es cuando Snowflake emite los tokens.
+Simulacro COF-C03: Bloque 5 (Preguntas 41–50)
+Pregunta 41 (D2.1, Identificadores de cuenta) [Selección única]
+Una organización tiene 12 cuentas en varias regiones y nubes. El equipo de conectividad quiere un identificador que no cambie si una cuenta se replica o se mueve, y que sea el formato preferido por Snowflake.
+¿Cuál deben usar?
+A. El account locator con región (xy12345.us-east-2.aws).
+B. <orgname>-<account_name> (por ejemplo, acme-finanzas_prod).
+C. La URL de la consola clásica.
+D. CURRENT_ACCOUNT() concatenado con CURRENT_REGION().
+
+Pregunta 42 (D2.2, Masking y roles secundarios) [Selección única]
+Una masking policy sobre EMAIL usa CASE WHEN CURRENT_ROLE() = 'PII_READER' THEN val ELSE '***' END. Los usuarios trabajan con el primario ANALISTA y tienen PII_READER como rol secundario (activado con USE SECONDARY ROLES ALL), pero siguen viendo ***.
+¿Qué cambio corrige la política respetando la jerarquía y los roles secundarios?
+A. Reemplazar la condición por IS_ROLE_IN_SESSION('PII_READER').
+B. Reemplazar la condición por CURRENT_USER() = 'PII_READER'.
+C. Reemplazar la condición por INVOKER_ROLE() = 'PII_READER'.
+D. Cambiar la masking policy por una row access policy.
+
+Pregunta 43 (D2.2, Seguridad a nivel de fila) [Selección única]
+Hay 300 gerentes regionales y cada uno debe ver en VENTAS solo las filas de sus regiones. La asignación gerente → regiones cambia cada semana y está en la tabla MAPEO_REGIONES. Se busca una solución centralizada que se aplique a la tabla y a todas las vistas y consultas sobre ella, sin mantener 300 vistas.
+¿Qué opción es la más adecuada?
+A. Una vista segura por región.
+B. Una row access policy sobre VENTAS que consulte MAPEO_REGIONES con CURRENT_ROLE() o IS_ROLE_IN_SESSION().
+C. Una masking policy sobre la columna REGION.
+D. Una projection policy sobre la columna REGION.
+
+Pregunta 44 (D2.2, Tag-based masking) [Selección única]
+Un equipo de gobierno tiene más de 2.000 columnas con PII en 150 tablas y quiere que cualquier columna nueva etiquetada con PII = 'email' quede enmascarada automáticamente, sin asignar políticas columna por columna.
+¿Qué enfoque deberían usar?
+A. ALTER TAG PII SET MASKING POLICY mp_email; (enmascaramiento basado en tags).
+B. Un task diario que ejecute ALTER TABLE ... MODIFY COLUMN ... SET MASKING POLICY para cada columna nueva.
+C. Una row access policy asignada al tag.
+D. SYSTEM$CLASSIFY con auto_tag = true, sin más configuración.
+
+Pregunta 45 (D2.2, Clasificación) [Seleccione 2 de 5]
+Cumplimiento quiere detectar automáticamente columnas sensibles en todas las bases de datos y etiquetarlas.
+¿Cuáles dos afirmaciones sobre la Data Classification de Snowflake son correctas?
+A. Asigna categorías de privacidad como IDENTIFIER y QUASI_IDENTIFIER, y categorías semánticas como EMAIL o NAME.
+B. Enmascara automáticamente las columnas detectadas, sin ninguna política.
+C. Puede aplicar los tags de sistema SNOWFLAKE.CORE.SEMANTIC_CATEGORY y SNOWFLAKE.CORE.PRIVACY_CATEGORY.
+D. Solo funciona con datos semiestructurados en columnas VARIANT.
+E. Solo está disponible en la edición Standard.
+
+Pregunta 46 (D2.2, Políticas de privacidad) [Selección única]
+Un equipo de marketing tiene que poder filtrar por DNI en el WHERE (por ejemplo, WHERE dni IN (SELECT ...)) para cruzar audiencias, pero nunca debe poder ver ese valor en el resultado de un SELECT.
+¿Qué política cumple exactamente con esto?
+A. Masking policy
+B. Projection policy
+C. Aggregation policy
+D. Row access policy
+
+Pregunta 47 (D2.2, Cifrado y Trust Center) [Seleccione 2 de 5]
+Un CISO revisa la seguridad de una cuenta Enterprise.
+¿Cuáles dos afirmaciones son correctas?
+A. Snowflake rota automáticamente las claves de cifrado activas (aproximadamente cada 30 días) en todas las ediciones.
+B. El re-cifrado anual de datos con claves antiguas (PERIODIC_DATA_REKEYING) requiere al menos la edición Enterprise.
+C. Tri-Secret Secure está disponible en Enterprise.
+D. Trust Center necesita una cuenta Business Critical para ejecutar sus escáneres de seguridad.
+E. Los datos se guardan sin cifrar hasta que se activa Tri-Secret Secure.
+
+Pregunta 48 (D2.2, Alertas y notificaciones) [Selección única]
+Se quiere enviar un correo cada vez que, en los últimos 10 minutos, haya más de 5 logins fallidos, revisándolo de forma programada.
+¿Qué combinación es correcta?
+A. CREATE ALERT ... SCHEDULE = '10 MINUTE' IF (EXISTS (SELECT ... FROM ...LOGIN_HISTORY ...)) THEN CALL SYSTEM$SEND_EMAIL('mi_integracion_email', ...);, usando una notification integration de tipo EMAIL.
+B. Un resource monitor con NOTIFY sobre los logins.
+C. Un stream sobre LOGIN_HISTORY con un task que use SYSTEM$SEND_EMAIL sin integración.
+D. Un budget con un umbral de logins fallidos.
+
+Pregunta 49 (D2.2, Linaje) [Selección única]
+Un auditor quiere saber qué usuarios leyeron la columna SALARIO en los últimos 90 días, incluidos los accesos a través de vistas, y de qué objetos base vinieron los datos escritos en RPT_NOMINA.
+¿Dónde debe consultar?
+A. INFORMATION_SCHEMA.QUERY_HISTORY()
+B. SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY
+C. SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+D. SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES
+
+Pregunta 50 (D2.1, Logins) [Selección única]
+Seguridad necesita revisar los intentos de inicio de sesión fallidos de los últimos 6 meses, con la IP y el tipo de autenticación, para un informe forense.
+¿Qué fuente es la correcta?
+A. La función de tabla INFORMATION_SCHEMA.LOGIN_HISTORY().
+B. La vista SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY.
+C. La vista SNOWFLAKE.ACCOUNT_USAGE.SESSIONS.
+D. La pestaña Query History de Snowsight.
+
+🔑 Clave de respuestas: Bloque 5
+#	Resp.	Por qué
+41	B	orgname-account_name es el formato preferido y estable. El account locator es legacy y depende de la región.
+42	A	IS_ROLE_IN_SESSION tiene en cuenta la jerarquía y los roles secundarios; CURRENT_ROLE solo mira el primario.
+43	B	Una row access policy con tabla de mapeo es centralizada y se aplica en todas las consultas. Las vistas seguras funcionan, pero no escalan.
+44	A	Con el enmascaramiento basado en tags, las columnas etiquetadas heredan la política automáticamente. La clasificación etiqueta, pero no enmascara.
+45	A, C	La clasificación detecta y etiqueta, pero no enmascara, y no se limita a VARIANT.
+46	B	La projection policy impide proyectar la columna en el resultado y permite usarla en filtros. Es una trampa típica frente a masking.
+47	A, B	Tri-Secret Secure requiere Business Critical. Trust Center no exige Business Critical. Los datos siempre se guardan cifrados.
+48	A	Una alerta (condición + acción + horario) con una notification integration para usar SYSTEM$SEND_EMAIL.
+49	B	ACCESS_HISTORY registra el linaje de lectura y escritura a nivel de columna (requiere Enterprise). OBJECT_DEPENDENCIES no muestra quién accedió.
+50	B	La vista de ACCOUNT_USAGE guarda 365 días; la función de INFORMATION_SCHEMA solo 7. Aplica la regla de "la vista más específica".
+Simulacro COF-C03: Bloque 6 (Preguntas 51–60)
+Pregunta 51 (D2.3, Resource monitors) [Seleccione 2 de 5]
+Un administrador crea:
+
+CREATE RESOURCE MONITOR rm_mensual WITH CREDIT_QUOTA = 1000
+  FREQUENCY = MONTHLY START_TIMESTAMP = IMMEDIATELY
+  TRIGGERS ON 80 PERCENT DO NOTIFY
+           ON 100 PERCENT DO SUSPEND
+           ON 110 PERCENT DO SUSPEND_IMMEDIATE;
+ALTER ACCOUNT SET RESOURCE_MONITOR = rm_mensual;
+La cuenta también usa Snowpipe, Automatic Clustering y tasks serverless.
+¿Cuáles dos afirmaciones son correctas?
+A. Al llegar al 100%, los warehouses se suspenden después de terminar las consultas en curso.
+B. Al llegar al 100%, también se detienen Snowpipe y Automatic Clustering.
+C. El monitor no controla el consumo de las funciones serverless; para esos costos conviene usar budgets.
+D. Un resource monitor consume créditos por cada acción que dispara.
+E. SUSPEND_IMMEDIATE espera a que terminen las consultas en ejecución.
+
+Pregunta 52 (D3.1, File format) [Selección única]
+Un CSV tiene una fila de encabezado, campos de texto con comas dentro entre comillas dobles ("Pérez, Juan"), y el valor NA representa un nulo.
+¿Qué file format carga el archivo correctamente?
+A. TYPE = CSV SKIP_HEADER = 1 FIELD_DELIMITER = '"' NULL_IF = ('NA')
+B. TYPE = CSV SKIP_HEADER = 1 FIELD_OPTIONALLY_ENCLOSED_BY = '"' NULL_IF = ('NA')
+C. TYPE = CSV PARSE_HEADER = TRUE ESCAPE = '"' EMPTY_FIELD_AS_NULL = 'NA'
+D. TYPE = CSV SKIP_HEADER = 1 RECORD_DELIMITER = ',' NULL_IF = 'NA'
+
+Pregunta 53 (D3.1, Stages internos) [Seleccione 2 de 5]
+Un equipo duda entre el stage de tabla (@%ventas), el stage de usuario (@~) y un stage interno con nombre.
+¿Cuáles dos afirmaciones son correctas?
+A. El stage de tabla puede ser usado por varios usuarios, pero solo para cargar en esa tabla, y no se le pueden otorgar privilegios a otros roles.
+B. El stage de usuario puede ser accedido por otros usuarios si se les otorga READ.
+C. El stage interno con nombre es un objeto de esquema y admite privilegios (READ y WRITE) para varios roles.
+D. El stage de tabla se puede eliminar con DROP STAGE @%ventas.
+E. Solo los stages con nombre admiten PUT.
+
+Pregunta 54 (D3.1/D3.3, Stage externo seguro) [Selección única]
+Seguridad prohíbe poner claves de AWS en objetos de Snowflake. El equipo necesita un stage externo sobre s3://acme-raw/ventas/ y quiere restringir los buckets a los que se puede acceder.
+¿Qué enfoque es el correcto?
+A. CREATE STAGE ... CREDENTIALS = (AWS_KEY_ID=... AWS_SECRET_KEY=...)
+B. Crear una storage integration con un rol IAM y STORAGE_ALLOWED_LOCATIONS, y luego CREATE STAGE ... STORAGE_INTEGRATION = s3_int.
+C. Crear una API integration con API_PROVIDER = aws_api_gateway.
+D. Usar un stage interno y copiar los archivos con GET.
+
+Pregunta 55 (D3.1, Cifrado del stage) [Selección única]
+Un stage interno con nombre almacena PDF que una app debe mostrar a los usuarios mediante GET_PRESIGNED_URL. Los usuarios no pueden abrir los archivos descargados porque llegan cifrados.
+¿Cómo se debió crear el stage?
+A. ENCRYPTION = (TYPE = 'SNOWFLAKE_FULL')
+B. ENCRYPTION = (TYPE = 'SNOWFLAKE_SSE')
+C. ENCRYPTION = (TYPE = 'AWS_SSE_KMS')
+D. Sin la cláusula ENCRYPTION, porque el valor por defecto ya es SSE.
+
+Pregunta 56 (D3.1, Directory tables) [Selección única]
+Un stage externo tiene un directory table activo, pero los archivos nuevos de S3 no aparecen al consultar SELECT * FROM DIRECTORY(@docs_stage);. No hay notificaciones de eventos configuradas.
+¿Qué comando hace que aparezcan?
+A. ALTER STAGE docs_stage SET DIRECTORY = (ENABLE = TRUE);
+B. ALTER STAGE docs_stage REFRESH;
+C. LIST @docs_stage;
+D. ALTER PIPE docs_pipe REFRESH;
+
+Pregunta 57 (D3.1, Metadatos de carga) [Selección única]
+El lunes se cargó ventas_0101.csv con COPY INTO. El jueves, por error, se vuelve a ejecutar el mismo COPY sobre el mismo stage, sin cambios en el archivo.
+¿Qué ocurre?
+A. El archivo se carga de nuevo y se duplican las filas.
+B. El archivo se omite, porque los metadatos de carga de la tabla (64 días) indican que ya se cargó, salvo que se use FORCE = TRUE.
+C. El COPY falla con un error de duplicados.
+D. El archivo se omite solo si PURGE = TRUE.
+
+Pregunta 58 (D3.1, ON_ERROR) [Seleccione 2 de 5]
+¿Cuáles dos afirmaciones sobre ON_ERROR son correctas?
+A. El valor por defecto en un COPY INTO <tabla> masivo es ABORT_STATEMENT.
+B. El valor por defecto en Snowpipe es SKIP_FILE.
+C. ON_ERROR = CONTINUE omite el archivo completo si encuentra un error.
+D. ON_ERROR = 'SKIP_FILE_10%' no existe; solo se admiten números absolutos.
+E. ON_ERROR no tiene efecto con archivos JSON.
+
+Pregunta 59 (D3.1, VALIDATION_MODE) [Selección única]
+Un ingeniero quiere probar sin cargar nada:
+
+COPY INTO clientes (id, nombre)
+FROM (SELECT $1, UPPER($2) FROM @stg/clientes/)
+FILE_FORMAT = (FORMAT_NAME = ff_csv)
+VALIDATION_MODE = RETURN_ERRORS;
+¿Qué ocurre?
+A. Devuelve todos los errores sin cargar datos.
+B. Falla, porque VALIDATION_MODE no admite COPY con transformaciones (SELECT).
+C. Carga las filas válidas y devuelve las inválidas.
+D. Devuelve las primeras 10 filas.
+
+Pregunta 60 (D3.1, VALIDATE) [Selección única]
+Un COPY con ON_ERROR = CONTINUE terminó y cargó 980.000 de 1.000.000 de filas. El ingeniero quiere ver las filas rechazadas por esa ejecución sin volver a correr el COPY.
+¿Qué debe ejecutar?
+A. SELECT * FROM TABLE(VALIDATE(clientes, JOB_ID => '_last'));
+B. Volver a ejecutar el COPY con VALIDATION_MODE = RETURN_ALL_ERRORS.
+C. SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.COPY_HISTORY y leer las filas rechazadas.
+D. SELECT * FROM TABLE(INFORMATION_SCHEMA.VALIDATE_PIPE_LOAD(...)).
+
+🔑 Clave de respuestas: Bloque 6
+#	Resp.	Por qué
+51	A, C	SUSPEND deja terminar las consultas en curso y SUSPEND_IMMEDIATE las cancela. Los resource monitors solo controlan warehouses (no serverless) y no consumen créditos.
+52	B	FIELD_OPTIONALLY_ENCLOSED_BY maneja las comillas, SKIP_HEADER salta el encabezado y NULL_IF convierte NA en nulo.
+53	A, C	El stage de usuario es solo de ese usuario. El stage de tabla no se elimina ni se otorga. Todos los stages internos admiten PUT.
+54	B	La storage integration evita poner credenciales y limita las ubicaciones con STORAGE_ALLOWED_LOCATIONS.
+55	B	Con SNOWFLAKE_SSE los archivos se pueden abrir con URLs prefirmadas. El valor por defecto es SNOWFLAKE_FULL (cifrado del lado del cliente).
+56	B	Sin eventos configurados, el directory table se actualiza manualmente con ALTER STAGE ... REFRESH.
+57	B	Los metadatos de carga duran 64 días; FORCE = TRUE vuelve a cargar el archivo.
+58	A, B	CONTINUE salta filas, no el archivo completo. SKIP_FILE_n% sí existe. ON_ERROR aplica a cualquier formato.
+59	B	VALIDATION_MODE no admite transformaciones. Es una trampa de sintaxis.
+60	A	VALIDATE revisa una ejecución anterior de COPY (_last = la última de la sesión). VALIDATE_PIPE_LOAD es para Snowpipe.
+Simulacro COF-C03: Bloque 7 (Preguntas 61–70)
+Pregunta 61 (D3.1, Descarga) [Selección única]
+Hay que exportar el resultado de una consulta (unos 3 GB sin comprimir) a un único archivo CSV con encabezado en un stage externo, para un sistema legado que no acepta varios archivos.
+¿Qué combinación es correcta?
+A. COPY INTO @ext/out/ventas.csv FROM (SELECT ...) FILE_FORMAT=(TYPE=CSV) SINGLE = TRUE HEADER = TRUE MAX_FILE_SIZE = 5368709120;
+B. COPY INTO @ext/out/ FROM (SELECT ...) PARTITION BY 'unico' HEADER = TRUE;
+C. COPY INTO @ext/out/ventas.csv FROM (SELECT ...) SINGLE = TRUE; (el tamaño máximo es ilimitado por defecto).
+D. GET @ext/out/ file://... SINGLE = TRUE;
+
+Pregunta 62 (D3.1, Parquet) [Selección única]
+Se cargan archivos Parquet cuyas columnas tienen los mismos nombres que la tabla destino, pero en otro orden y con mayúsculas y minúsculas distintas.
+¿Qué opción permite cargarlos sin escribir un SELECT de transformación?
+A. MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE
+B. PARSE_HEADER = TRUE
+C. ERROR_ON_COLUMN_COUNT_MISMATCH = FALSE
+D. ENFORCE_LENGTH = FALSE
+
+Pregunta 63 (D3.2, Snowpipe) [Selección única]
+Un proveedor deja archivos JSON en s3://acme/eventos/ cada 2 o 3 minutos, de forma irregular. Se quiere que cada archivo se cargue a los pocos minutos de llegar, sin tener un warehouse siempre encendido ni programar tareas.
+¿Qué solución es la más adecuada?
+A. Un task cada minuto que ejecute COPY INTO.
+B. Un pipe con AUTO_INGEST = TRUE y notificaciones de eventos de S3 (SQS).
+C. Snowpipe Streaming con el SDK de Java.
+D. Una tabla externa con AUTO_REFRESH = TRUE, para no cargar los datos.
+
+Pregunta 64 (D3.2, Snowpipe Streaming) [Selección única]
+Una plataforma de IoT publica 200.000 eventos por segundo en Kafka. El negocio necesita los datos consultables en Snowflake en segundos, y no se quiere escribir archivos intermedios a un stage.
+¿Qué opción cumple mejor?
+A. Snowpipe con AUTO_INGEST.
+B. El conector de Kafka en modo Snowpipe Streaming (inserción de filas).
+C. COPY INTO cada 30 segundos.
+D. Una dynamic table con TARGET_LAG = '1 second' sobre S3.
+
+Pregunta 65 (D3.2, Monitoreo de Snowpipe) [Seleccione 2 de 5]
+¿Cuáles dos afirmaciones sobre Snowpipe son correctas?
+A. Los metadatos de carga de un pipe se guardan 14 días; los de un COPY masivo, 64 días.
+B. SYSTEM$PIPE_STATUS('mi_pipe') muestra el estado de ejecución del pipe, por ejemplo si está pausado o tiene archivos pendientes.
+C. Snowpipe usa el warehouse definido en el pipe con WAREHOUSE = ....
+D. Snowpipe garantiza que los archivos se carguen en orden estricto de llegada.
+E. Para recuperar archivos de los últimos 30 días que no se cargaron, basta con ALTER PIPE ... REFRESH.
+
+Pregunta 66 (D3.2, Streams) [Seleccione 2 de 5]
+Se crea CREATE STREAM st_ord ON TABLE ordenes;. Un analista ejecuta varias veces SELECT * FROM st_ord; y después un task ejecuta INSERT INTO hist SELECT * FROM st_ord; dentro de una transacción confirmada.
+¿Cuáles dos afirmaciones son correctas?
+A. Los SELECT del analista no hacen avanzar el offset del stream.
+B. El INSERT confirmado hace avanzar el offset y el stream queda vacío hasta que haya cambios nuevos.
+C. Cada SELECT vacía el stream.
+D. Un UPDATE sobre ordenes aparece en el stream como una sola fila con METADATA$ACTION = 'UPDATE'.
+E. Un stream APPEND_ONLY también registra los DELETE.
+
+Pregunta 67 (D3.2, Tasks) [Selección única]
+Un ingeniero crea:
+
+CREATE TASK t_merge WAREHOUSE = etl_wh SCHEDULE = '5 MINUTE'
+WHEN SYSTEM$STREAM_HAS_DATA('st_ord')
+AS MERGE INTO ...;
+Dos horas después, TASK_HISTORY no muestra ninguna ejecución y el stream tiene datos.
+¿Cuál es la causa más probable?
+A. SYSTEM$STREAM_HAS_DATA consume créditos y falló.
+B. Los tasks se crean en estado suspendido y faltó ALTER TASK t_merge RESUME;.
+C. Un task no puede usar warehouses de usuario.
+D. SCHEDULE debe expresarse siempre con CRON.
+
+Pregunta 68 (D3.2, Grafos de tasks) [Selección única]
+Un grafo de tasks tiene una raíz T_ROOT y cinco tasks hijas creadas con AFTER. Todo está suspendido. Se quiere activar el grafo completo con el menor esfuerzo y de forma segura.
+¿Qué comando conviene usar?
+A. ALTER TASK T_ROOT RESUME; y nada más, porque las hijas se activan solas.
+B. SELECT SYSTEM$TASK_DEPENDENTS_ENABLE('T_ROOT');
+C. EXECUTE TASK sobre cada hija.
+D. ALTER TASK ALL RESUME;
+
+Pregunta 69 (D3.3, Integraciones) [Selección única]
+Un equipo quiere que Snowflake lea archivos (SQL y notebooks) directamente de su repositorio privado de GitHub, para ejecutarlos con EXECUTE IMMEDIATE FROM.
+¿Qué objetos se necesitan?
+A. Una storage integration hacia GitHub y un stage externo.
+B. Una API integration con API_PROVIDER = git_https_api, un secret con el token y CREATE GIT REPOSITORY.
+C. Una external function que llame a la API de GitHub.
+D. Una network policy que permita las IP de GitHub.
+
+Pregunta 70 (D4.1, Query Profile) [Selección única]
+Una consulta que une ORDENES (10 millones de filas) y PAGOS (12 millones de filas) tarda 1 hora. El Query Profile muestra que el operador Join produce 4.800 millones de filas y que el pruning es bueno.
+¿Cuál es la causa más probable y cómo se soluciona?
+A. Falta de caché: hay que ejecutarla dos veces.
+B. Un join "explosivo" por una condición de join incompleta o muchos a muchos; hay que revisar las claves del JOIN.
+C. Volcado a disco: hay que escalar a 4XLARGE.
+D. Cola en el warehouse: hay que agregar clusters.
+
+🔑 Clave de respuestas: Bloque 7
+#	Resp.	Por qué
+61	A	SINGLE = TRUE genera un solo archivo, pero el tamaño máximo por defecto es 16 MB, así que hay que subir MAX_FILE_SIZE (hasta 5 GB en S3).
+62	A	MATCH_BY_COLUMN_NAME empareja las columnas por nombre en formatos semiestructurados o columnares como Parquet.
+63	B	Snowpipe con auto-ingest es serverless y se dispara por eventos. Streaming es para filas, no para archivos, y la tabla externa no carga los datos.
+64	B	Snowpipe Streaming ofrece baja latencia sin archivos intermedios.
+65	A, B	Snowpipe es serverless (no usa warehouse) y no garantiza el orden. REFRESH solo recupera archivos de los últimos 7 días.
+66	A, B	Un UPDATE aparece como un par DELETE + INSERT con METADATA$ISUPDATE = TRUE. Un stream APPEND_ONLY solo registra los INSERT.
+67	B	Los tasks nacen suspendidos. Es una trampa clásica.
+68	B	Esa función activa recursivamente las tasks dependientes. Con RESUME solo en la raíz, las hijas siguen suspendidas.
+69	B	La integración con Git usa una API integration de tipo git_https_api, un secret y un objeto GIT REPOSITORY.
+70	B	Que salgan muchas más filas de las que entran indica un join explosivo.
+
+Simulacro COF-C03: Bloque 8 (Preguntas 71–80)
+Pregunta 71 (D4.2, QAS) [Selección única]
+Un administrador sospecha que algunas consultas del warehouse ADHOC_WH se beneficiarían de Query Acceleration Service, pero antes de habilitarlo quiere identificar qué consultas de los últimos días eran elegibles y cuánto tiempo podrían ahorrar.
+¿Qué debe consultar?
+A. SNOWFLAKE.ACCOUNT_USAGE.QUERY_ACCELERATION_ELIGIBLE
+B. SNOWFLAKE.ACCOUNT_USAGE.QUERY_ACCELERATION_HISTORY
+C. SYSTEM$CLUSTERING_INFORMATION
+D. SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_LOAD_HISTORY
+
+Pregunta 72 (D4.2, QAS vs scale up) [Selección única]
+ADHOC_WH (MEDIUM) atiende sobre todo consultas pequeñas de unos segundos. Algunas veces por día, unos analistas lanzan consultas que escanean varios TB con filtros selectivos y tardan 40 minutos, lo que demora al resto. Subir todo el warehouse a 2XLARGE multiplicaría el costo de base.
+¿Cuál es la opción más rentable?
+A. Subir a 2XLARGE de forma permanente.
+B. Habilitar QAS en ADHOC_WH con un QUERY_ACCELERATION_MAX_SCALE_FACTOR adecuado.
+C. Convertir ADHOC_WH en multi-cluster de 1 a 5.
+D. Habilitar Search Optimization en todas las tablas.
+
+Pregunta 73 (D4.2, SOS) [Seleccione 2 de 5]
+La tabla CLIENTES (8.000 millones de filas) recibe estas consultas frecuentes.
+¿Cuáles dos se benefician más de Search Optimization Service?
+A. WHERE email = 'ana@x.com' (columna de altísima cardinalidad, devuelve 1 fila).
+B. WHERE descripcion ILIKE '%reembolso urgente%'
+C. WHERE fecha_alta BETWEEN '2026-01-01' AND '2026-06-30' (devuelve el 40% de la tabla).
+D. SELECT pais, COUNT(*) FROM clientes GROUP BY pais
+E. SELECT * FROM clientes ORDER BY fecha_alta LIMIT 100
+
+Pregunta 74 (D4.2, Sintaxis de SOS) [Selección única]
+¿Qué sentencia habilita la optimización de búsqueda solo para búsquedas por igualdad en EMAIL y por subcadena en DESCRIPCION?
+A. ALTER TABLE clientes ADD SEARCH OPTIMIZATION ON EQUALITY(email), SUBSTRING(descripcion);
+B. ALTER TABLE clientes SET SEARCH_OPTIMIZATION = (email, descripcion);
+C. CREATE SEARCH INDEX ON clientes(email, descripcion);
+D. ALTER TABLE clientes CLUSTER BY (email, descripcion);
+
+Pregunta 75 (D4.2, Vistas materializadas) [Seleccione 2 de 5]
+Un tablero ejecuta cientos de veces por día la misma agregación costosa sobre EVENTOS (una sola tabla de 20 TB), que se actualiza pocas veces al día.
+¿Cuáles dos afirmaciones son correctas si se crea una vista materializada?
+A. Snowflake la mantiene automáticamente con cómputo serverless, que se factura aparte.
+B. El optimizador puede reescribir consultas sobre la tabla base para usar la MV aunque la consulta no la mencione.
+C. La MV puede incluir JOIN con DIM_FECHA.
+D. La MV requiere un task para refrescarse.
+E. Las MV están disponibles en la edición Standard.
+
+Pregunta 76 (D4.2, Elección de la clustering key) [Selección única]
+La tabla TELEMETRIA (60 TB) se consulta casi siempre por rango de día. La columna EVENT_TS es un TIMESTAMP con precisión de milisegundos (muy alta cardinalidad).
+¿Cuál es la clustering key más adecuada?
+A. CLUSTER BY (event_ts)
+B. CLUSTER BY (TO_DATE(event_ts))
+C. CLUSTER BY (es_valido) (BOOLEAN)
+D. CLUSTER BY (event_id) (UUID)
+
+Pregunta 77 (D4.3, Caché de resultados) [Selección única]
+Un ingeniero compara tiempos de una consulta en distintos tamaños de warehouse, pero a partir de la segunda ejecución siempre obtiene 50 ms.
+¿Qué debe hacer para medir el rendimiento real?
+A. ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+B. ALTER WAREHOUSE ... SET AUTO_SUSPEND = 0;
+C. ALTER SESSION SET QUERY_TAG = 'benchmark';
+D. Cambiar de rol entre ejecuciones, porque es la única manera de evitar la caché.
+
+Pregunta 78 (D4.3, Caché de metadatos) [Seleccione 2 de 5]
+El warehouse de la sesión está suspendido.
+¿Cuáles dos consultas se pueden resolver solo con metadatos, sin reanudar el warehouse?
+A. SELECT COUNT(*) FROM ventas;
+B. SELECT MAX(id_venta) FROM ventas; (columna NUMBER)
+C. SELECT AVG(monto) FROM ventas;
+D. SELECT * FROM ventas LIMIT 10;
+E. SELECT COUNT(DISTINCT cliente_id) FROM ventas;
+
+Pregunta 79 (D4.3, Caché del warehouse) [Selección única]
+Un warehouse de BI con AUTO_SUSPEND = 60 atiende consultas parecidas sobre las mismas tablas cada 3 o 5 minutos. Las consultas leen casi todo desde almacenamiento remoto ("Percentage scanned from cache" ≈ 0%).
+¿Qué ajuste mejora el uso de la caché local con un costo razonable?
+A. Bajar AUTO_SUSPEND a 0.
+B. Subir AUTO_SUSPEND a unos 10 minutos para que el warehouse no se suspenda entre consultas y conserve la caché SSD.
+C. Habilitar QAS.
+D. Usar USE_CACHED_RESULT = FALSE.
+
+Pregunta 80 (D4.1, Atribución de costos) [Selección única]
+FinOps quiere asignar los créditos de cómputo por consulta a cada equipo usando QUERY_TAG, sin contar el tiempo inactivo del warehouse.
+¿Qué vista es la más específica?
+A. SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+B. SNOWFLAKE.ACCOUNT_USAGE.QUERY_ATTRIBUTION_HISTORY
+C. SNOWFLAKE.ACCOUNT_USAGE.METERING_DAILY_HISTORY
+D. INFORMATION_SCHEMA.QUERY_HISTORY()
+
+🔑 Clave de respuestas: Bloque 8
+#	Resp.	Por qué
+71	A	QUERY_ACCELERATION_ELIGIBLE muestra las consultas elegibles y el tiempo que podrían ahorrar. QUERY_ACCELERATION_HISTORY muestra el uso cuando QAS ya está activo.
+72	B	QAS acelera las consultas puntuales con scans grandes sin aumentar el tamaño de base. Multi-cluster no acelera una consulta individual.
+73	A, B	SOS sirve para búsquedas puntuales y por subcadena. Los rangos amplios se resuelven con clustering y las agregaciones con MV.
+74	A	Es la sintaxis con métodos específicos (EQUALITY, SUBSTRING, GEO).
+75	A, B	Las MV usan una sola tabla (sin JOIN), se refrescan solas y requieren Enterprise.
+76	B	Una expresión que reduce la cardinalidad es la buena práctica. Un booleano tiene muy poca cardinalidad y un UUID o timestamp, demasiada.
+77	A	Desactiva la caché de resultados en la sesión.
+78	A, B	COUNT(*) y MIN/MAX sobre columnas numéricas o de fecha se responden con metadatos. AVG y COUNT DISTINCT necesitan leer los datos.
+79	B	Es el equilibrio entre conservar la caché y el costo del tiempo inactivo. AUTO_SUSPEND = 0 significa que nunca se suspende.
+80	B	QUERY_ATTRIBUTION_HISTORY asigna créditos por consulta sin contar el tiempo inactivo.
+Simulacro COF-C03: Bloque 9 (Preguntas 81–90)
+Pregunta 81 (D4.1, Colas) [Selección única]
+En QUERY_HISTORY, varias consultas de las 8:00 muestran QUEUED_PROVISIONING_TIME alto y QUEUED_OVERLOAD_TIME = 0. El warehouse está suspendido de noche.
+¿Qué indica esto?
+A. El warehouse está sobrecargado y necesita más clusters.
+B. Las consultas esperaron a que se aprovisionaran los recursos del warehouse al reanudarse o al cambiar de tamaño, no por falta de concurrencia.
+C. Hay bloqueos por DML concurrente.
+D. La caché de resultados expiró.
+
+Pregunta 82 (D4.4, FLATTEN) [Selección única]
+La columna PEDIDOS.DATA (VARIANT) contiene: {"id": 10, "items": [{"sku":"A1","qty":2},{"sku":"B7","qty":1}]}.
+¿Qué consulta devuelve una fila por item, con sku como texto?
+A. SELECT data:id, f.value:sku::STRING FROM pedidos, LATERAL FLATTEN(input => data:items) f;
+B. SELECT data:id, data:items:sku FROM pedidos;
+C. SELECT data:id, f.sku FROM pedidos JOIN FLATTEN(data:items) f;
+D. SELECT data:id, f.key:sku FROM pedidos, LATERAL FLATTEN(input => data) f;
+
+Pregunta 83 (D4.4, VARIANT) [Seleccione 2 de 5]
+¿Cuáles dos afirmaciones sobre el acceso a datos VARIANT son correctas?
+A. En la notación con dos puntos (data:Cliente), los nombres de las claves distinguen mayúsculas y minúsculas.
+B. data:cliente.nombre y data['cliente']['nombre'] son formas equivalentes de acceder al mismo elemento.
+C. Sin un cast, data:nombre devuelve el texto sin comillas.
+D. Las claves de los objetos VARIANT no distinguen mayúsculas y minúsculas.
+E. No se puede acceder a elementos de un array por índice.
+
+Pregunta 84 (D4.4, FLATTEN OUTER) [Selección única]
+Al aplicar LATERAL FLATTEN(input => data:items), desaparecen los pedidos cuyo array items está vacío, y el negocio necesita verlos con valores nulos.
+¿Qué cambio lo resuelve?
+A. FLATTEN(input => data:items, OUTER => TRUE)
+B. FLATTEN(input => data:items, RECURSIVE => TRUE)
+C. Usar LEFT JOIN con FLATTEN sin LATERAL.
+D. FLATTEN(input => data:items, MODE => 'ARRAY')
+
+Pregunta 85 (D4.4, QUALIFY) [Selección única]
+La tabla CLIENTES_RAW tiene varias versiones de cada cliente_id, con updated_at. Se quiere obtener solo la versión más reciente de cada cliente con la consulta más simple.
+¿Qué opción es correcta?
+A. SELECT * FROM clientes_raw QUALIFY ROW_NUMBER() OVER (PARTITION BY cliente_id ORDER BY updated_at DESC) = 1;
+B. SELECT * FROM clientes_raw WHERE ROW_NUMBER() OVER (PARTITION BY cliente_id ORDER BY updated_at DESC) = 1;
+C. SELECT * FROM clientes_raw HAVING MAX(updated_at);
+D. SELECT DISTINCT cliente_id, * FROM clientes_raw ORDER BY updated_at DESC;
+
+Pregunta 86 (D4.4, Funciones de ventana) [Seleccione 2 de 5]
+Un analista necesita (1) las ventas del mes anterior al lado de las del mes actual y (2) un acumulado del año por región.
+¿Qué dos expresiones son correctas?
+A. LAG(ventas) OVER (PARTITION BY region ORDER BY mes)
+B. SUM(ventas) OVER (PARTITION BY region, YEAR(mes) ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+C. LEAD(ventas) OVER (PARTITION BY region ORDER BY mes) para el mes anterior.
+D. SUM(ventas) OVER () para el acumulado.
+E. RANK(ventas) OVER (PARTITION BY region)
+
+Pregunta 87 (D4.4, Agregación aproximada) [Selección única]
+Un tablero muestra en tiempo real los visitantes únicos sobre 50.000 millones de eventos. Se acepta un error de alrededor del 2% a cambio de una respuesta mucho más rápida y con menos memoria.
+¿Qué función conviene usar?
+A. COUNT(DISTINCT visitor_id)
+B. APPROX_COUNT_DISTINCT(visitor_id)
+C. HASH_AGG(visitor_id)
+D. ARRAY_UNIQUE_AGG(visitor_id)
+
+Pregunta 88 (D4.4/D3.1, URLs de archivos no estructurados) [Seleccione 2 de 5]
+Una app tiene que dar acceso a PDF de un stage interno.
+¿Cuáles dos afirmaciones son correctas?
+A. BUILD_SCOPED_FILE_URL genera una URL temporal (unas 24 horas) que sirve para dar acceso con los privilegios de quien la generó, por ejemplo desde un procedimiento con owner's rights.
+B. GET_PRESIGNED_URL(@stage, 'f.pdf', 3600) define la expiración en segundos mediante el argumento expiration_time, y no requiere autenticarse en Snowflake para descargar.
+C. BUILD_STAGE_FILE_URL genera una URL que expira a los 60 minutos.
+D. Las URLs prefirmadas solo funcionan con stages externos.
+E. Una scoped URL se puede compartir indefinidamente con cualquier usuario.
+
+Pregunta 89 (D4.4, Optimización SQL) [Selección única]
+Una consulta combina dos tablas mensuales que, por diseño, nunca tienen filas duplicadas entre sí, usando UNION, y el Query Profile muestra un operador Aggregate costoso al final.
+¿Qué cambio reduce el trabajo sin alterar el resultado?
+A. Reemplazar UNION por UNION ALL.
+B. Agregar DISTINCT en cada SELECT.
+C. Agregar ORDER BY antes del UNION.
+D. Convertir la consulta en una vista segura.
+
+Pregunta 90 (D4.4/D3.2, SCD Tipo 2) [Selección única]
+Hay que mantener una dimensión DIM_CLIENTE con historial (SCD Tipo 2): cuando cambia la dirección de un cliente, se cierra la fila vigente (fecha_fin, es_actual = FALSE) y se inserta una nueva versión. Los cambios llegan a STG_CLIENTE.
+¿Qué diseño en Snowflake es el más adecuado?
+A. Un stream sobre STG_CLIENTE y un task que ejecute un MERGE que cierre las filas vigentes y además inserte las nuevas versiones (o un UPDATE más un INSERT en una misma transacción).
+B. Un CREATE OR REPLACE TABLE DIM_CLIENTE AS SELECT * FROM STG_CLIENTE cada noche.
+C. Time Travel con AT(OFFSET => ...) en lugar de guardar el historial.
+D. Una vista materializada sobre STG_CLIENTE.
+
+🔑 Clave de respuestas: Bloque 9
+#	Resp.	Por qué
+81	B	Provisioning es esperar a que el warehouse arranque o cambie de tamaño; overload es esperar por concurrencia.
+82	A	Se usa LATERAL FLATTEN con value y un cast ::STRING para quitar las comillas.
+83	A, B	Las claves distinguen mayúsculas y minúsculas. Sin un cast se devuelve un VARIANT con comillas. Los arrays sí se acceden por índice ([0]).
+84	A	OUTER => TRUE conserva las filas con arrays vacíos o nulos.
+85	A	Las funciones de ventana no se pueden usar en el WHERE; QUALIFY filtra sobre ellas.
+86	A, B	LAG trae el valor anterior y LEAD el siguiente. SUM OVER () es un total, no un acumulado.
+87	B	APPROX_COUNT_DISTINCT usa HyperLogLog: es rápido, usa poca memoria y tiene un error pequeño.
+88	A, B	La URL de archivo (BUILD_STAGE_FILE_URL) es permanente y exige privilegios. Las prefirmadas sirven también en stages internos con SSE. Las scoped URL expiran.
+89	A	UNION elimina duplicados (con un costo de agregación) y UNION ALL no.
+90	A	Stream + task + MERGE es el patrón incremental típico para SCD2. Time Travel no reemplaza el historial porque tiene retención limitada.
+
+Simulacro COF-C03: Bloque 10 (Preguntas 91–100)
+Pregunta 91 (D5.1, Replicación y failover) [Selección única]
+Un banco tiene la cuenta principal en AWS us-east-1 y una secundaria en AWS us-west-2. Necesita que, ante una caída regional, la cuenta secundaria pase a ser la principal y acepte escrituras, junto con usuarios, roles, warehouses y bases de datos. Además, las aplicaciones deben reconectarse sin cambiar de URL.
+¿Qué combinación cumple todo?
+A. Una replication group en edición Enterprise.
+B. Un failover group en edición Business Critical, junto con una connection de client redirect.
+C. Un clon de la base de datos en la otra región.
+D. Un share hacia la cuenta secundaria.
+
+Pregunta 92 (D5.2, Compartir entre regiones) [Selección única]
+Un proveedor en AWS us-east-1 creó un share directo y quiere agregar como consumidor una cuenta que está en Azure West Europe. El comando ALTER SHARE ... ADD ACCOUNTS falla.
+¿Qué debe hacer?
+A. Usar una cuenta de lector.
+B. Replicar la base de datos a una cuenta propia en esa región o nube y compartir desde allí, o bien publicar un listing con auto-fulfillment entre regiones.
+C. Habilitar SHARE_RESTRICTIONS = FALSE.
+D. Exportar los datos con COPY INTO y enviarlos por correo.
+
+Pregunta 93 (D5.2, Cuentas de lector) [Seleccione 2 de 5]
+Un proveedor quiere compartir datos con una ONG que no tiene cuenta de Snowflake y crea una reader account.
+¿Cuáles dos afirmaciones son correctas?
+A. El proveedor paga el cómputo que use la reader account.
+B. La reader account puede cargar sus propios datos con COPY INTO.
+C. La reader account solo puede consultar los datos compartidos por el proveedor que la creó.
+D. La reader account puede volver a compartir los datos con terceros.
+E. La reader account obtiene automáticamente la edición Business Critical.
+
+Pregunta 94 (D5.2, Resharing) [Selección única]
+Una empresa consumidora recibe una base de datos por un share directo. Quiere crear un share propio para que una de sus subsidiarias (con otra cuenta) vea esas mismas tablas.
+¿Qué ocurre?
+A. Lo puede hacer si le otorga USAGE sobre la base compartida al nuevo share.
+B. No se pueden volver a compartir objetos recibidos por un share directo; el proveedor original tiene que compartir directamente con la subsidiaria.
+C. Lo puede hacer si primero clona la base compartida.
+D. Lo puede hacer solo si ambas cuentas son Business Critical.
+
+Pregunta 95 (D5.2, Objetos que se pueden compartir) [Seleccione 3 de 5]
+¿Qué tres objetos se pueden agregar directamente a un share?
+A. Tablas
+B. Vistas seguras
+C. UDF seguras
+D. Vistas estándar (no seguras)
+E. Warehouses
+
+Pregunta 96 (D5.2, Data Clean Rooms) [Selección única]
+Una cadena minorista y una marca quieren averiguar cuántos clientes tienen en común y medir el resultado de una campaña, sin que ninguna de las dos vea los datos personales de la otra y aplicando controles sobre qué consultas se pueden ejecutar.
+¿Qué capacidad es la más adecuada?
+A. Un share directo de las tablas de clientes.
+B. Snowflake Data Clean Rooms.
+C. Una cuenta de lector.
+D. Una vista segura compartida con masking policy.
+
+Pregunta 97 (D5.3, Listings) [Selección única]
+Un proveedor quiere ofrecer un dataset solo a 5 clientes concretos, en distintas regiones, con métricas de uso del consumidor y sin publicarlo en el Marketplace.
+¿Qué opción es la más adecuada?
+A. Un listing público en Snowflake Marketplace.
+B. Un listing privado dirigido a esas cuentas, con auto-fulfillment entre regiones.
+C. Cinco shares directos, uno por región.
+D. Una reader account por cliente.
+
+Pregunta 98 (D5.3, Native Apps) [Selección única]
+Un proveedor quiere distribuir una aplicación que incluye lógica (procedimientos y Streamlit) y datos de referencia, que el consumidor instale y ejecute dentro de su propia cuenta, sin que su código quede expuesto.
+¿Qué debe usar?
+A. Snowflake Native App Framework, con un application package publicado como listing.
+B. Una external function.
+C. Un share directo con vistas seguras.
+D. Una storage integration.
+
+Pregunta 99 (D5.1, Time Travel y Fail-safe) [Seleccione 2 de 5]
+En una cuenta Enterprise:
+
+la tabla permanente T_PERM tiene DATA_RETENTION_TIME_IN_DAYS = 30;
+la tabla transitoria T_TRANS tiene DATA_RETENTION_TIME_IN_DAYS = 1.
+¿Cuáles dos afirmaciones son correctas?
+A. Después de los 30 días de Time Travel, T_PERM pasa 7 días en Fail-safe, y en ese periodo solo el soporte de Snowflake puede recuperar los datos.
+B. T_TRANS tiene 7 días de Fail-safe.
+C. A T_TRANS se le puede subir la retención a 90 días.
+D. Los datos en Fail-safe se pueden consultar con AT(OFFSET => ...).
+E. Si T_TRANS se elimina, se puede recuperar con UNDROP durante 1 día.
+
+Pregunta 100 (D5.1, Clonación) [Seleccione 2 de 5]
+Un ingeniero ejecuta:
+
+CREATE TABLE ventas_qa CLONE ventas AT(TIMESTAMP => '2026-10-25 08:00:00'::TIMESTAMP_LTZ);
+¿Cuáles dos afirmaciones son correctas?
+A. El clon comparte micro-particiones con la tabla original y solo genera almacenamiento nuevo por los cambios que se hagan después.
+B. El clon refleja el estado de ventas en ese momento, usando Time Travel.
+C. El clon hereda el historial de carga de la tabla original, así que un COPY sobre el clon omite los archivos ya cargados en ventas.
+D. Los cambios posteriores en ventas se ven automáticamente en ventas_qa.
+E. Clonar duplica de inmediato todo el almacenamiento de la tabla.
+
+🔑 Clave de respuestas: Bloque 10
+#	Resp.	Por qué
+91	B	El failover requiere un failover group (Business Critical); client redirect mantiene la misma URL. Las replication groups solo dan réplicas de lectura.
+92	B	Los shares directos funcionan solo dentro de la misma región y nube. Para otras se replica o se usa un listing con auto-fulfillment entre regiones.
+93	A, C	Las reader accounts no cargan datos ni los vuelven a compartir, y el proveedor paga su cómputo.
+94	B	Los consumidores no pueden volver a compartir objetos recibidos por un share directo.
+95	A, B, C	Las vistas no seguras no se pueden compartir, y los warehouses no se comparten (el consumidor usa los suyos).
+96	B	Los clean rooms permiten análisis conjunto con controles sobre las consultas y sin exponer datos personales.
+97	B	Un listing privado llega a cuentas concretas, permite auto-fulfillment entre regiones y da métricas de uso.
+98	A	Native Apps empaqueta código y datos, se instala en la cuenta del consumidor y protege la propiedad intelectual.
+99	A, E	Las tablas transitorias no tienen Fail-safe y su retención máxima es 1 día. Fail-safe no se puede consultar.
+100	A, B	Un clon no hereda el historial de carga (los archivos se pueden volver a cargar), es independiente del original después de crearse y no copia el almacenamiento físico.
+🎉 Terminaste el simulacro completo de 100 preguntas
+Cómo calcular tu resultado: cada pregunta vale 1 punto, y en las de selección múltiple tienen que estar bien todas las opciones elegidas.
+
+Aciertos	Diagnóstico
+≥ 85	Listo para el examen.
+75–84	Cerca: repasa las trampas en las que fallaste.
+< 75	Refuerza los dominios con más errores, sobre todo D1 y los warehouses.
+Reparto por dominio: D1 = P1–31 · D2 = P32–51 · D3 = P52–69 · D4 = P70–90 · D5 = P91–100.
+
+¿Qué quieres hacer ahora?
+
+Corregir tus respuestas: pásame tus respuestas, por ejemplo "1B, 2C, 4AC…", y te doy el puntaje por dominio y el análisis de errores.
+Hoja de trampas: las reglas clave de los 100 ítems en una sola página.
+Simulacro 2 "ultra-difícil": 100 preguntas nuevas, sin repetir conceptos.
