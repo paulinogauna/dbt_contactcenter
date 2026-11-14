@@ -1,3 +1,11 @@
+
+En la Pregunta 21 (Bloque 3) dije que GENERATION no existe, y es falso. La documentación de Snowflake dice que hay dos cláusulas válidas para elegir la generación, y que GENERATION es la recomendada: 1
+
+GENERATION = '2'
+RESOURCE_CONSTRAINT = STANDARD_GEN_2
+El valor tiene que ir entre comillas simples ('2', no 2). 2 Por eso la opción A de esa pregunta (GENERATION = 2, sin comillas) igual es inválida, y la respuesta B sigue siendo correcta. Lo que estaba mal era mi explicación.
+
+Además, si no indicas la generación, Gen2 es el valor por defecto en las regiones donde está disponible. 3 La sintaxis de tu resumen (SET GENERATION = '2') está bien.
 Pregunta 1 (D1.4, Warehouses) [Selección única]
 FinData S.A. tiene 180 analistas que usan un tablero de Tableau conectado al warehouse BI_WH (tamaño MEDIUM). Todos los días entre las 9:00 y las 10:30 los usuarios dicen que el tablero "tarda en arrancar". En el Query Profile, cada consulta individual se ejecuta en menos de 2 segundos, pero QUERY_HISTORY muestra valores altos en QUEUED_OVERLOAD_TIME. Fuera de ese horario el uso es mínimo. La cuenta es Enterprise y el CFO pide la solución que resuelva el problema con el menor costo de créditos fuera del pico.
 ¿Qué debería hacer el administrador?
