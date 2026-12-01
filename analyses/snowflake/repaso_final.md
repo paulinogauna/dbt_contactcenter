@@ -11,6 +11,36 @@
 - **Edición mínima:** identificá la función más exigente de la lista y elegí la edición más baja que la incluya. VPS casi siempre es un distractor.
 - **Vas a sentir que te va mal:** es normal. Marcá las dudosas y volvé a ellas al final.
 
+### Matriz rápida: permisos por funcionalidad
+
+| Funcionalidad | Permisos mínimos/roles a reconocer |
+|---|---|
+| **Warehouse** | `USAGE` para usar · `OPERATE` para suspender/reanudar · `MODIFY` para cambiar · `MONITOR` para revisar actividad. |
+| **Crear usuarios/roles** | `USERADMIN` para crear usuarios/roles; `SECURITYADMIN`/`MANAGE GRANTS` para conceder y revocar. |
+| **Creación de objetos** | El propietario debe tener `CREATE` sobre el schema/database correspondiente y `USAGE` sobre sus contenedores. |
+| **Stage interno** | `READ`/`WRITE`; externo: `USAGE` y una Storage Integration autorizada. |
+| **COPY / descarga** | `USAGE` en stage y warehouse; `INSERT` para carga o lectura/`WRITE` para descarga; file format según la operación. |
+| **Snowpipe** | `CREATE PIPE`, `USAGE` en stage/file format, `INSERT` en destino e integración/notificación para auto-ingest. |
+| **Task** | `CREATE TASK`, `EXECUTE TASK`; serverless: además `EXECUTE MANAGED TASK`. |
+| **Stream** | `CREATE STREAM`, acceso al objeto base y change tracking habilitado cuando sea necesario. |
+| **Dynamic table** | `CREATE DYNAMIC TABLE`, lectura sobre fuentes y `USAGE` en el warehouse configurado. |
+| **Replication/failover** | Roles habilitados por organización/edición y privilegios de los objetos/grupos; la replicación la habilita `ORGADMIN` en muchos flujos. |
+| **Masking/row access/policies** | Permiso `CREATE` sobre policies y `APPLY` sobre el objeto/columna correspondiente. |
+| **Resource monitor** | Normalmente administración de `ACCOUNTADMIN` o privilegios delegados; los warehouses necesitan asignación. |
+| **Budget** | Permisos específicos del objeto de sistema o vista de presupuesto; no otorga acceso a los recursos monitoreados. |
+| **Account Usage** | Rol con acceso a `SNOWFLAKE.ACCOUNT_USAGE` o database roles de monitoreo. |
+| **Cortex Analyst/Search** | Rol habilitado por Cortex/base de datos, permisos sobre datos y modelos/servicios semánticos; cortex search requiere warehouse según su configuración. |
+| **Search Optimization** | `ADD SEARCH OPTIMIZATION` sobre la tabla. |
+| **QAS** | Privilegio para modificar el warehouse y habilitar query acceleration. |
+| **Clustering/Automatic Clustering** | Privilegio para alterar la tabla y aplicar la clustering key. |
+| **Materialized view** | `CREATE MATERIALIZED VIEW` en el schema y lectura sobre objetos base. |
+| **Secure Data Sharing** | Proveedor: `CREATE SHARE`, `USAGE` y `SELECT` sobre objetos seguros. Consumidor: `IMPORT SHARE` y `CREATE DATABASE`. |
+| **Reader account** | Proveedor: `ACCOUNTADMIN`/`CREATE MANAGED ACCOUNT`, share y resource monitor; el consumidor solo usa los shares del proveedor. |
+| **Listing** | Proveedor habilitado para listings/Provider Studio y objetos publicados; consumidor necesita importar el share/crear la base o la aplicación. |
+| **Data Clean Room** | `ACCOUNTADMIN` o administrador delegado; permisos de datos, warehouse, sharing/listing y políticas de privacidad. |
+| **Native App** | Proveedor: application package, manifest, setup script, listing y release directives. Consumidor: crear/instalar la app y aceptar application roles/references. |
+| **External/API/Git integration** | `CREATE INTEGRATION`; `USAGE` al integrarlo en stages/functions/repositorios; permisos cloud/secret/network adicionales. |
+
 ---
 
 ## 1️⃣ DOMINIO 1 — Arquitectura y warehouses (31%)
@@ -53,15 +83,29 @@
 
 ### Ediciones (mínimas)
 - **Standard:** clonación, sharing, Time Travel de 1 día.
-- **Enterprise:** multi-cluster, Time Travel de **hasta 90 días**, vistas materializadas, SOS, QAS, masking, row access, tags, clasificación, `ACCESS_HISTORY`, rekeying.
+- **Enterprise:** multi-cluster, Time Travel de **hasta 90 días**, vistas materializadas, SOS, QAS, **Dynamic Data Masking/masking policies**, row access, tags, clasificación, `ACCESS_HISTORY`, rekeying.
 - **Business Critical:** **PrivateLink, Tri-Secret Secure, HIPAA/PCI, failover groups y Client Redirect**.
 - **VPS:** aislamiento total.
+- **Impacto de edición:** puede alterar los costos unitarios de almacenamiento y cómputo según contrato, región y proveedor cloud.
+- **No implica:** no cambia automáticamente la región, no fija un límite máximo de TB ni define un límite mensual universal de créditos.
+- **Control de consumo:** resource monitor suspende warehouses; budget sirve para supervisar/avisar y no suspende por sí solo.
+- **La edición es de cuenta:** se aplica a toda la cuenta, no a usuarios, warehouses, bases de datos o esquemas individuales.
+- Cambiar de edición puede habilitar o deshabilitar funciones en toda la cuenta; cambiarla no cambia región ni proveedor cloud automáticamente.
+- Antes de bajar de edición, comprobar dependencias de Time Travel extendido, multi-cluster, vistas materializadas, SOS, QAS, masking/row access, failover, PrivateLink y Tri-Secret Secure.
+- Business Critical puede bloquear sharing con cuentas de edición inferior; deshabilitar esa restricción requiere la configuración y el privilegio adecuados.
+- VPS es aislamiento dedicado, no una edición equivalente a Enterprise con más warehouse.
 
 ### Parámetros
 - Sesión: cuenta → usuario → **sesión** (gana el más específico).
 - Objeto: cuenta → base de datos → esquema → **tabla**.
 - **Excepción:** `STATEMENT_TIMEOUT_IN_SECONDS` entre warehouse y sesión → **gana el MENOR**.
-- Retención efectiva = **MAX(DATA_RETENTION, MIN_DATA_RETENTION)**.
+- Retención efectiva de una tabla = **MAX(DATA_RETENTION_TIME_IN_DAYS, MIN_DATA_RETENTION_TIME_IN_DAYS)**.
+- En streams, `DATA_RETENTION_TIME_IN_DAYS` y `MAX_DATA_EXTENSION_TIME_IN_DAYS` tampoco se suman: se usa el máximo aplicable.
+- COPY: la sentencia gana sobre stage y stage gana sobre tabla.
+- Network policy: el usuario reemplaza a la cuenta y la lista de bloqueo puede prevalecer.
+- Future grants: el grant del schema gana sobre el de database dentro de ese schema.
+- Resource monitors: puede aplicar el de cuenta y el asignado al warehouse; actúa el primer límite alcanzado.
+- No todos los parámetros admiten todos los ámbitos. Confirma los niveles admitidos con `SHOW PARAMETERS`.
 - `SET x = ...` crea una **variable**. Un parámetro se cambia con `ALTER SESSION SET`.
 - Para usar una variable como nombre de objeto: `IDENTIFIER($var)`.
 - Para ver dónde está definido un parámetro: `SHOW PARAMETERS ... IN TABLE` y la columna `level`.
@@ -69,16 +113,21 @@
 ### Almacenamiento y objetos
 - Las micro-particiones son **inmutables** (50–500 MB sin comprimir). El usuario no controla su tamaño.
 - Clustering key: cardinalidad **intermedia**, por ejemplo `TO_DATE(ts)`. No usar un timestamp crudo, un UUID ni un booleano.
+- Mejor candidata: columna usada frecuentemente en filtros selectivos o predicados combinados.
+- Cardinalidad baja/alta y tipo `VARIANT` no son decisiones únicas: revisar patrones reales, distribución y expresiones semiestructuradas.
 - Las tablas que se cargan en orden ya tienen **clustering natural**.
 - `average_depth` ≈ 1 = agrupamiento ideal. Automatic Clustering = serverless. `RECLUSTER` manual está **deprecado**.
 - Vista materializada: **sin JOIN**, sin ventanas, sin HAVING, ORDER BY ni LIMIT. Es serverless, **siempre devuelve datos actuales**, el optimizador la usa sin nombrarla, admite clustering key y se puede crear sobre una tabla externa.
 - Dynamic table: usa **su warehouse**, `DOWNSTREAM` en las intermedias, `INCREMENTAL` o `FULL`, y **no admite DML**.
-- Vista segura: oculta la definición, puede ser más lenta y es **la que se puede compartir**.
+- Vista segura: oculta la definición y puede ser más lenta. Las vistas regulares también se pueden compartir; usa una segura cuando necesites proteger la definición o limitar la exposición.
 - Una tabla temporal con el mismo nombre que una permanente la **tapa** en la sesión (y un `DROP` elimina la temporal).
 - Una tabla en una **base de datos transitoria** es transitoria.
 - El tipo de tabla **no se cambia con ALTER**: hay que recrearla con CLONE o CTAS.
 - Iceberg gestionado por Snowflake: external volume, formato abierto, DML completo, y el almacenamiento lo **factura el proveedor de nube**.
-- Tablas externas: solo lectura, columna `VALUE` y pseudocolumnas `METADATA$`.
+- Tablas externas: DML de filas no permitido (`INSERT`, `UPDATE`, `DELETE`, `MERGE`); sí `SELECT`/`JOIN`.
+- `ALTER EXTERNAL TABLE` sí está permitido para metadata (`REFRESH`, `ADD/REMOVE FILES`, `AUTO_REFRESH`, particiones). `ALTER TABLE ... RENAME TO` renombra el objeto, no los archivos fuente.
+- Para persistir datos de una tabla externa, consultar y escribir el resultado en una tabla nativa con `CREATE TABLE AS`, `INSERT` u otro proceso admisible.
+- Las tablas externas pueden exponer columna `VALUE` y pseudocolumnas `METADATA$`.
 - Objetos de **esquema**: stages, file formats, secuencias, streams, tasks y pipes. Objetos de **cuenta**: warehouses, usuarios, roles, resource monitors, integrations y network policies.
 - Las secuencias pueden tener **huecos**.
 - UDF: no ejecuta DDL. Procedimiento: se invoca con `CALL`, ejecuta DDL y puede ser owner's rights o caller's rights.
@@ -90,6 +139,8 @@
 - **SnowCD:** `SYSTEM$ALLOWLIST()` / `SYSTEM$ALLOWLIST_PRIVATELINK()`. Solo diagnostica la **red**.
 - Cloud Services se factura solo **por encima del 10% diario** del cómputo de warehouses.
 - Snowpark es **lazy**: ejecutan las acciones (`collect`, `save_as_table`). `to_pandas()` trae los datos al cliente. Lenguajes: Python, Java y Scala.
+- UDF SQL = lógica escrita en SQL. Snowpark UDF = lógica en Python, Java o Scala ejecutada dentro de Snowflake. External Function = llama a una API externa mediante API integration.
+- Una UDF que accede directamente a una API externa requiere External Access Integration con network rules y secrets; no es el mismo patrón que una External Function.
 - Streamlit in Snowflake = **owner's rights**.
 - Cortex Analyst = datos **estructurados** + modelo semántico, integrado por API REST. Cortex Search = **texto**, búsqueda híbrida. **SOS ≠ Cortex Search.**
 - Funciones de IA: `AI_CLASSIFY` = categorías · `AI_FILTER` = condición en el WHERE · `AI_COMPLETE` = generar texto · `AI_AGG` = agregar texto de muchas filas.
@@ -143,7 +194,8 @@
 - Cifrado: AES-256 + TLS, siempre. Rotación cada unos 30 días en todas las ediciones. Rekeying anual → Enterprise. Tri-Secret → Business Critical (si se revoca la clave, los datos quedan **inaccesibles**).
 - Alertas: **se crean suspendidas**, sin `WAREHOUSE` son serverless, requieren `EXECUTE ALERT`. El correo requiere destinatarios **verificados**. Slack o Teams → notification integration de tipo **WEBHOOK**.
 - Replication group = solo lectura (todas las ediciones). **Failover group = Business Critical** (`ALTER ... PRIMARY`). La replicación la habilita el **ORGADMIN**.
-- Linaje: `ACCESS_HISTORY` → `BASE_OBJECTS_ACCESSED` (lectura a través de vistas) y `OBJECTS_MODIFIED` (escritura).
+- `ACCESS_HISTORY`: consultas y usuario (`QUERY_ID`, `USER_NAME`), objetos directos (`DIRECT_OBJECTS_ACCESSED`), base a través de vistas (`BASE_OBJECTS_ACCESSED`) y objetos modificados (`OBJECTS_MODIFIED`).
+- No confundir: grants a usuarios/roles → `GRANTS_TO_USERS` / `GRANTS_TO_ROLES`; estado y texto de consultas (incluidas fallidas) → `QUERY_HISTORY`; dependencias entre objetos → `OBJECT_DEPENDENCIES`.
 
 ### Costos
 | Necesidad | Herramienta |
@@ -168,11 +220,16 @@
 ### Stages
 - Stage de **usuario** (`@~`) = personal. Stage de **tabla** (`@%t`) = sin grants y **sin transformaciones**. Stage **con nombre** = el recomendado.
 - Interno → `READ`/`WRITE`. Externo → `USAGE`.
+- Stage = ubicación de archivos, no tabla/cola. Externo: Storage Integration + permisos cloud; interno: Snowflake administra el almacenamiento.
+- `LIST` inspecciona archivos · `SELECT ... FROM @stage` previsualiza · `PUT`/`GET` transfiere archivos locales solo a/desde stages internos con cliente compatible.
+- Usa paths para separar feeds/fechas y file formats nombrados cuando se reutilicen; valida compresión, delimitadores, encabezados, fechas y encoding.
 - Precedencia de opciones: **COPY > stage > tabla**.
 - Cifrado: `SNOWFLAKE_FULL` es el valor por defecto; **`SNOWFLAKE_SSE`** se necesita para URLs prefirmadas y funciones de IA sobre archivos.
 - URLs: scoped = 24 h · file URL = permanente, con privilegios · prefirmada = `expiration_time` en segundos, sin autenticación.
 
 ### COPY INTO
+- Tabla destino + stage/path + file format + warehouse. `COPY INTO tabla FROM @stage` carga; `COPY INTO @stage FROM tabla/consulta` descarga.
+- Para pocos archivos conocidos, `FILES` (máximo 1.000 en la referencia actual) suele ser más eficiente; `PATTERN` es regex y puede ser más costoso.
 - Metadatos de carga: **64 días en COPY, 14 en Snowpipe**. Son **de la tabla**: `CREATE OR REPLACE` y `TRUNCATE` los **borran**.
 - Si el archivo cambia (otro ETag), **se vuelve a cargar**.
 - `FORCE` = carga todo · `LOAD_UNCERTAIN_FILES` = carga los de más de 64 días sin metadatos.
@@ -184,7 +241,7 @@
 - `STRIP_OUTER_ARRAY` = una fila por elemento del array JSON.
 - `MATCH_BY_COLUMN_NAME` = mapear por nombre. `INFER_SCHEMA` + `USING TEMPLATE` + `ENABLE_SCHEMA_EVOLUTION` = esquema automático.
 - `PATTERN` es una **expresión regular**. Si `PURGE` no tiene permiso de borrado, el COPY **no falla**.
-- Archivos de **100–250 MB comprimidos**. Un archivo gigante no aprovecha un warehouse más grande: hay que dividirlo.
+- Archivos balanceados: **100–250 MB comprimidos** es una heurística, no un límite universal. Comprimir reduce bytes transferidos; un archivo único grande limita el paralelismo, muchos diminutos agregan overhead.
 - COPY_HISTORY: 14 días en INFORMATION_SCHEMA, 365 en ACCOUNT_USAGE.
 
 ### Descarga
@@ -197,15 +254,19 @@
 |---|---|---|---|
 | Unidad | Lote de archivos | Archivo | **Filas** |
 | Cómputo | Warehouse | Serverless | Serverless |
-| Latencia | Según el horario | ~1 min | **Segundos** |
+| Latencia | Según la programación | Típicamente minutos; no es SLA | Puede ser de pocos segundos; depende del workload |
 
 - Auto-ingest: **S3 → la SQS de `SHOW PIPES`** · **Azure y GCS → notification integration**. Sin eventos de nube → **API REST** (`insertFiles`).
+- Snowpipe = `PIPE` guarda `COPY INTO`; eventos cloud o REST avisan de archivos nuevos. Backfill de archivos anteriores a la configuración debe planificarse aparte.
+- Snowpipe cobra como servicio serverless, no como tiempo de warehouse; Streaming también es serverless. No confundir “sin warehouse asignado” con “sin costo”.
+- Streaming: **Elastic Channels** = at-least-once, sin orden garantizado; **Named Channels** = orden y exactly-once por canal con gestión correcta de offset tokens.
 - `ALTER PIPE REFRESH` = solo los **últimos 7 días**. Snowpipe **no garantiza el orden**.
 - El COPY de un pipe **no se modifica**: hay que recrearlo (y se pierde su historial de carga).
 - Dos pipes con rutas superpuestas → **duplicados**.
 - Streams: un UPDATE se registra como un par DELETE + INSERT (`ISUPDATE = TRUE`). El offset avanza **solo con un DML confirmado** (no con un SELECT ni con un ROLLBACK). **Un stream por consumidor.**
 - `APPEND_ONLY` = solo INSERT. Tablas externas → `INSERT_ONLY`. `SHOW_INITIAL_ROWS` = incluye las filas existentes.
-- Un stream vencido (stale) aparece cuando se supera `MAX_DATA_EXTENSION_TIME_IN_DAYS` (14 por defecto).
+- Un stream vencido (stale) aparece cuando se supera la retención efectiva.
+- `DATA_RETENTION_TIME_IN_DAYS` y `MAX_DATA_EXTENSION_TIME_IN_DAYS` **no se suman**: el límite efectivo es el `MAX` de ambos; la extensión puede llegar hasta el máximo configurado (`14` por defecto en el ejemplo de estudio).
 - Tasks: **se crean suspendidas**, necesitan **`EXECUTE TASK`**, y las serverless se crean **sin `WAREHOUSE`** y necesitan **`EXECUTE MANAGED TASK`**.
 - La condición `WHEN SYSTEM$STREAM_HAS_DATA` se evalúa **sin warehouse**.
 - Los tasks se ejecutan con su **rol propietario**.
@@ -294,7 +355,9 @@
 
 ### Sharing
 - **Una base de datos por share**; para otras bases de datos, `REFERENCE_USAGE`.
-- Se comparten tablas y objetos **seguros** (vistas, vistas materializadas, UDF). **No** se comparten vistas no seguras, stages ni warehouses.
+- **Compartibles (lista vigente):** tablas, dynamic tables, external tables, Iceberg/Delta compatibles, vistas regulares/seguras/semánticas, **secure materialized views**, Cortex Search services, modelos `USER_MODEL`/`CORTEX_FINETUNED`/`DOC_AI` y UDF si su lenguaje de handler lo permite.
+- **No se comparten como objetos:** external stages, warehouses, tasks, streams ni pipes. El consumidor usa su propio warehouse y no recibe integraciones/credenciales del proveedor; puede crear su propio stream sobre una tabla compartida si se habilitó change tracking.
+- **Matiz de examen:** no memorizar “solo objetos seguros”; las vistas regulares sí se comparten, pero una vista materializada debe ser **segura**. Consulta [la lista oficial vigente](https://docs.snowflake.com/en/user-guide/data-sharing-intro) para compatibilidad específica de UDF, Iceberg y Delta.
 - Share directo = **misma región y nube**. Para otras regiones: **listing con auto-fulfillment** (lo paga el proveedor) o replicación del share.
 - Proveedor = **almacenamiento**; consumidor = **cómputo**. Los datos se ven **al instante**, y la revocación corta el acceso **al instante**.
 - Filtrar por consumidor → **`CURRENT_ACCOUNT()`**. Probar antes con `SIMULATED_DATA_SHARING_CONSUMER`.
@@ -303,6 +366,23 @@
 - Business Critical → edición inferior: **bloqueado** por defecto; se habilita con `SHARE_RESTRICTIONS = FALSE`.
 - Reader account: `CREATE MANAGED ACCOUNT ... TYPE = READER`. **La paga el proveedor** (usar un resource monitor). Sin carga de datos ni DML, solo los shares de ese proveedor. Su consumo se ve en `READER_ACCOUNT_USAGE`.
 - **Clean room** = análisis conjunto con plantillas y aggregation, projection y join policies.
+
+**Preparación previa de otras funcionalidades:**
+
+| Funcionalidad | Qué preparar antes de usarla |
+|---|---|
+| **Data Clean Room** | Crear el room, preparar los datos y políticas y aprobar las plantillas de análisis. |
+| **Secure Data Sharing** | Crear el share, añadir objetos seguros y conceder acceso a las cuentas consumidoras. |
+| **Listings / Marketplace** | Preparar datos, metadatos, términos, visibilidad y modalidad de acceso. |
+| **Cortex Search** | Crear el search service sobre texto y mantener el índice actualizado. |
+| **Cortex Analyst** | Crear un modelo/vista semántica con tablas, relaciones, métricas y descripciones. |
+| **Dynamic Tables** | Definir la consulta, el warehouse y el `TARGET_LAG`. |
+| **Streams / Tasks** | Habilitar change tracking, crear el stream/task y configurar warehouse o ejecución serverless. |
+| **External Tables** | Crear stage, formato de archivo y credenciales o integración. |
+| **Policies** | Crear masking, row access o privacy policies y asignarlas a los objetos correspondientes. |
+| **Native Apps** | Preparar application package, manifest, setup script, roles y versiones. |
+| **Replication / Failover** | Crear grupos, cuentas secundarias y permisos antes de probar continuidad. |
+| **Reader Account** | El proveedor crea la managed account y la agrega al share. |
 
 ### Marketplace y Native Apps
 - Listing público = Marketplace · privado = cuentas invitadas · **interno** = solo tu organización.

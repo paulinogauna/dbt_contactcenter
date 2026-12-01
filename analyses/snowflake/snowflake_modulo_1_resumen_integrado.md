@@ -81,6 +81,35 @@ La comparación exacta de funcionalidades puede cambiar con el tiempo y depende 
 
 **Regla de examen:** identifica primero qué capacidad requiere el escenario y luego la edición que la habilita. No asumas que una función está disponible en todas las ediciones ni que un nombre comercial implica que esté habilitada automáticamente.
 
+### Impacto de la edición en costos y límites
+
+| Afirmación | ¿Qué determina realmente? |
+|---|---|
+| **Costos unitarios de almacenamiento** | Sí pueden variar según edición, contrato, región y proveedor cloud. El almacenamiento incluye datos activos, clones, Time Travel y Fail-safe; las tarifas se revisan en el contrato vigente. |
+| **Costos unitarios de créditos de cómputo** | Sí pueden variar según edición, tipo y tamaño del warehouse, generación, región y contrato. El cómputo no tiene una tarifa fija universal. |
+| **Regiones disponibles para la cuenta** | No depende de elegir una edición; la región y el proveedor cloud se configuran al crear la cuenta. Para pasar datos a otra región o nube se pueden usar replicación, failover o listings con auto-fulfillment. |
+| **Espacio máximo de almacenamiento** | La edición no establece normalmente un límite fijo de TB. Crecen según los datos guardados y las réplicas, clones, Time Travel y Fail-safe. |
+| **Límite máximo de créditos de cómputo** | La edición no fija un límite mensual universal. Para controlar el consumo se usan resource monitors y budgets: los monitores pueden suspender warehouses, mientras que los budgets principalmente notificarán. |
+
+- El coste mensual depende además de contratos, descuento por compromisos y consumo real.
+- El tamaño del warehouse afecta a los créditos por hora: elegir Enterprise no convierte a cada warehouse en crédito fijo universal.
+- Los límites comerciales o de cuotas deben verificarse en el contrato y en las herramientas administrativas; no se deben inferir de la edición.
+- La edición se aplica a toda la cuenta, no a un warehouse, database, schema, tabla o usuario individual.
+- Cambiar de edición habilita o deshabilita capacidades para toda la cuenta; no limita ni asigna automáticamente almacenamiento o créditos.
+- Antes de bajar de edición, revisa si algún objeto o flujo depende de funciones exclusivas de la edición superior.
+- Al bajar de Enterprise o Business Critical a Standard, pueden verse afectados:
+  - Time Travel superior a un día.
+  - Masking, row access, projection y otras políticas avanzadas.
+  - Multi-cluster warehouses.
+  - Vistas materializadas y Automatic Clustering.
+  - Search Optimization y Query Acceleration Service.
+  - Failover groups y funciones de continuidad avanzadas.
+  - Tri-Secret Secure, PrivateLink y capacidades de cumplimiento propias de Business Critical.
+- Business Critical puede imponer restricciones adicionales al compartir datos con cuentas de edición inferior.
+- VPS no es solo una versión más potente de Enterprise: proporciona aislamiento dedicado y un modelo de operación y facturación distinto.
+- Cambiar la edición no cambia automáticamente la región, el proveedor cloud ni el identificador de la cuenta.
+- Las regiones disponibles o activas se configuran al crear/administrar la cuenta; cambiar región requiere replicación, failover o una estrategia de distribución/listings.
+
 ---
 
 ## 1.2 Interfaces y herramientas
@@ -168,6 +197,26 @@ ALTER SESSION SET AUTOCOMMIT = FALSE;
 ```
 
 La jerarquía cuenta/usuario/sesión de tus notas es una regla útil para parámetros que admiten esos ámbitos; no todos los parámetros pueden configurarse en todos los niveles.
+
+### Precedencia y combinación de parámetros
+
+Antes de asumir qué valor gana, confirma en qué ámbitos admite el parámetro:
+
+| Caso | Regla |
+|---|---|
+| Parámetro de sesión compatible con varios ámbitos | Cuenta → usuario → sesión; el valor más específico prevalece. |
+| Parámetro heredable de objetos de datos | Cuenta → database → schema → objeto; el valor más específico prevalece, sujeto a pisos o restricciones. |
+| `STATEMENT_TIMEOUT_IN_SECONDS` entre session y warehouse | Gana el límite menor; no es simplemente el ámbito más específico. |
+| Retención efectiva de una tabla | `MAX(DATA_RETENTION_TIME_IN_DAYS, MIN_DATA_RETENTION_TIME_IN_DAYS)`. |
+| Stream vencido | `DATA_RETENTION_TIME_IN_DAYS` y `MAX_DATA_EXTENSION_TIME_IN_DAYS` no se suman; se toma el máximo aplicable. |
+| Opciones de `COPY INTO` | Sentencia `COPY` → stage → tabla; la más específica prevalece. |
+| Future grants | El grant del schema prevalece sobre el de la database dentro de ese schema. |
+| Network policies | La política de usuario reemplaza a la de cuenta; las listas de bloqueo pueden prevalecer. |
+| Resource monitors | Pueden aplicar el monitor de cuenta y uno asignado al warehouse; actúa el primero que alcanza el trigger. |
+| Row access + masking | Primero se determina qué filas pasan y después cómo se muestran sus columnas. |
+| Roles activos | Los roles primario y secundarios pueden sumar privilegios de lectura; `CREATE` y ownership dependen del rol primario. |
+
+**No asumir universalidad:** no todos los parámetros tienen los mismos niveles, pisos, herencia o reglas de combinación. `SHOW PARAMETERS` ayuda a identificar el valor efectivo y el nivel que lo definió.
 
 ### SQL de contexto y exploración
 
@@ -447,11 +496,36 @@ UNDROP TABLE RAW.EVENTOS;
 
 Una **external table** referencia archivos que permanecen en almacenamiento externo; no permite DML como una tabla nativa. Puede exponer una columna `VALUE` de tipo `VARIANT` y metadatos como `METADATA$FILENAME`. Sus metadatos se pueden refrescar automáticamente con notificaciones compatibles o manualmente. Particionado y vistas materializadas pueden ayudar en patrones de consulta apropiados.
 
+### Operaciones permitidas en tablas externas
+
+Las tablas externas son objetos de consulta de solo lectura sobre archivos externos:
+
+| Operación | Resultado en una tabla externa |
+|---|---|
+| `SELECT` | Permitido |
+| `JOIN` | Permitido |
+| `INSERT` | No permitido |
+| `UPDATE` | No permitido |
+| `DELETE FROM` | No permitido |
+| `MERGE` | No permitido |
+| `ALTER EXTERNAL TABLE` | Permitido para operaciones de metadata, por ejemplo `REFRESH`, `ADD/REMOVE FILES`, `SET AUTO_REFRESH` y administración de particiones. No modifica los datos de los archivos. |
+| `ALTER TABLE ... RENAME TO` | Renombrar es una operación DDL sobre el objeto, no DML sobre los archivos; requiere los privilegios de ownership y creación correspondientes. No lo confundas con insertar o modificar filas. |
+
+Una tabla externa no modifica los archivos del proveedor cloud ni permite cargar filas directamente en ellos. También se pueden agregar, renombrar o quitar columnas virtuales mediante las variantes compatibles de `ALTER TABLE`. Para transformar o persistir filas, consulta la tabla externa y escribe el resultado en una tabla nativa con `INSERT`, `CTAS` u otro proceso admisible.
+
 Las **tablas Apache Iceberg** usan un formato abierto basado en Parquet y metadatos Iceberg. Con catálogo Snowflake, Snowflake administra los metadatos y ofrece capacidades de escritura/DML compatibles; con catálogo externo, el catálogo y las capacidades de escritura dependen de la integración y del tipo de catálogo. No memorices que todo catálogo externo es estrictamente de solo lectura: revisa la compatibilidad vigente del catálogo concreto.
 
 ### Clustering y materialización: detalles para decidir
 
 Si una tabla grande se poda mal, `SYSTEM$CLUSTERING_INFORMATION` muestra información como `average_depth` y solapamientos; un `average_depth` alto puede indicar que muchos rangos se superponen y que el pruning es menos eficaz. Automatic Clustering es un servicio administrado que consume créditos serverless. Considera una clustering key principalmente para tablas grandes, consultadas con frecuencia y con patrones de filtrado repetidos; DML frecuente puede aumentar el costo de mantenimiento. Usa columnas y expresiones que reflejen los filtros reales, no una regla rígida de tamaño o cardinalidad.
+
+#### Elegir columnas de clustering
+
+- Recomendar una clave para una columna que se usa con frecuencia en filtros selectivos o predicados combinados.
+- Tener cardinalidad muy baja o muy alta no elimina por sí solo una columna: revisar si las consultas realmente filtran por ella y cómo se distribuyen los datos.
+- Una clave con varias columnas debe reflejar el orden habitual de los filtros y puede usar expresiones compatibles, como `TO_DATE(ts)`, cuando ese predicado representa mejor las consultas.
+- Un `VARIANT` completo no es automáticamente una buena clustering key: si se filtra una ruta semiestructurada, puede evaluarse una expresión sobre esa ruta cuando sea compatible.
+- No elegir una clave solo por tamaño de tabla o cardinalidad. Confirmar el beneficio con pruning, `SYSTEM$CLUSTERING_INFORMATION` y el costo de mantenimiento.
 
 ```sql
 SELECT SYSTEM$CLUSTERING_INFORMATION('MI_DB.PUBLIC.LOGS', '(EVENT_DATE)');
@@ -573,6 +647,23 @@ CREATE DATABASE DEV_DB CLONE PROD_DB;
 
 **Distinciones útiles:** Snowpark es una interfaz de desarrollo y ejecución; no es un tipo de warehouse. Streamlit construye la interfaz de una aplicación; no reemplaza el almacenamiento ni el motor SQL. Cortex Search y Cortex Analyst atienden tipos de búsqueda distintos.
 
+### Diferencia entre UDF SQL, UDF Snowpark y External Function
+
+| Tipo | Cómo se implementa | Contexto de ejecución |
+|---|---|---|
+| **SQL UDF** | Se escribe directamente en SQL. | Lógica ejecutada dentro de Snowflake, normalmente sin una biblioteca externa. |
+| **Snowpark UDF** | Se escribe en Python, Java o Scala mediante las API de Snowpark. | La función se registra y ejecuta dentro de Snowflake cerca de los datos. |
+| **External Function** | Invoca un endpoint externo mediante una API integration. | Snowflake envía la solicitud a un servicio externo; no es una UDF ordinaria que contiene toda la lógica dentro de Snowflake. |
+
+Una UDF Python que necesite acceder directamente a un endpoint externo debe usar una External Access Integration con network rules y secrets autorizados. No confundirlo con una External Function, cuyo patrón habitual usa una API integration.
+
+La respuesta de un examen puede pedir el lenguaje más directo para la pregunta:
+
+- Si la opción es **Python** y dice que se usará la **API de Snowpark**, es correcta.
+- Python, Java y Scala pueden utilizarse para Snowpark UDFs.
+- SQL también permite crear UDFs, pero no es la API de Snowpark.
+- Una External Function no reemplaza una UDF Snowpark ni una API integration reemplaza la ejecución local de Python dentro de Snowflake.
+
 ### Snowpark y Snowflake ML
 
 En Snowpark, las transformaciones de DataFrame suelen ser *lazy*: construir operaciones como `filter`, `select` o `join` no necesariamente las ejecuta de inmediato. Una acción como `collect()`, `count()` o escribir el resultado en una tabla inicia la ejecución. Las operaciones compatibles se traducen y ejecutan cerca de los datos en Snowflake; recuperar filas al cliente, por ejemplo con `collect()`, sí puede trasladar resultados fuera de la plataforma. Snowpark se ejecuta en warehouses compatibles; no es en sí un tipo de warehouse.
@@ -629,6 +720,40 @@ FROM MANUALES_CHUNKS;
 ```
 
 El servicio crea y mantiene una capacidad de búsqueda para el contenido configurado; requiere los privilegios y recursos correspondientes. Confirma la sintaxis vigente y las opciones de atributos/filtros para la versión de Cortex disponible en la cuenta.
+
+### Preparación previa de servicios y objetos
+
+Varias funcionalidades no están listas únicamente por existir en la cuenta: necesitan que se creen o configuren sus recursos antes de usarse.
+
+| Funcionalidad | Preparación previa |
+|---|---|
+| **Data Clean Room** | Crear el room, preparar los datos y políticas, configurar participantes y aprobar las plantillas de análisis. |
+| **Secure Data Sharing** | Crear el share, añadir objetos y preparar secure views o políticas cuando se requiera. |
+| **Listings / Marketplace** | Preparar datos, metadatos, términos, visibilidad y tipo de acceso; configurar auto-fulfillment si atraviesa regiones o nubes. |
+| **Cortex Search** | Crear el search service sobre texto y mantener actualizado el índice/servicio según el lag configurado. |
+| **Cortex Analyst** | Crear y mantener un modelo o vista semántica con tablas, relaciones, métricas y descripciones. |
+| **Dynamic Tables** | Definir la consulta, el warehouse y el `TARGET_LAG`. |
+| **Streams** | Crear el stream sobre la tabla y habilitar change tracking cuando corresponda. |
+| **Tasks** | Crear la programación o dependencia y configurar warehouse propio o serverless. |
+| **External Tables** | Crear stage, integración o credenciales y definir el formato de archivo. |
+| **Native Apps** | Preparar application package, manifest, setup script, versiones y permisos; distribuir mediante listing si se publica a terceros. |
+| **Replicación / failover** | Crear los grupos, configurar cuentas permitidas y las frecuencias o procedimientos de promoción. |
+
+### Permisos por servicio y funcionalidad
+
+| Funcionalidad | Permisos o roles principales |
+|---|---|
+| **Warehouse** | `USAGE` para usarlo; `OPERATE` para reanudar/suspender; `MODIFY` para cambiarlo; `MONITOR` para inspeccionar carga. |
+| **Tabla, vista o base de datos** | `USAGE` en la database y el schema, y `SELECT`/`INSERT`/`UPDATE`/`DELETE` según la operación. |
+| **Dynamic table** | `CREATE DYNAMIC TABLE` en el schema, acceso de lectura a objetos origen y `USAGE` sobre el warehouse usado. |
+| **Stream** | `CREATE STREAM` en el schema, acceso al objeto base y change tracking activado sobre él. |
+| **UDF / stored procedure** | `CREATE FUNCTION` o `CREATE PROCEDURE` en el schema; privilegios sobre objetos accedidos por su código y warehouse si aplica. |
+| **Snowpark** | Privilegios sobre tablas y schemas, warehouse con `USAGE` y privilegios para stages o paquetes según el workflow. |
+| **Cortex Analyst** | Rol habilitado para Cortex, acceso a los objetos consultados y una vista semántica preparada con permisos adecuados. |
+| **Cortex Search** | `CREATE CORTEX SEARCH SERVICE` en el schema y permisos sobre el texto/base de datos y el warehouse usado. |
+| **Snowflake ML / Model Registry** | Permisos de creación y acceso a modelos, schemas, stages o warehouses según el workflow. |
+| **Streamlit in Snowflake** | `CREATE STREAMLIT` en el schema y permisos sobre los objetos o secrets utilizados por la app. |
+| **SPCS / compute pool** | Privilegios de `CREATE COMPUTE POOL`/servicios e imágenes; dependen del runtime y las integraciones. |
 
 ### SQL de ejemplo para funciones de Cortex
 
@@ -694,6 +819,18 @@ GRANT IMPORTED PRIVILEGES ON DATABASE SHARED_CATALOG
 Los pasos y grants del proveedor para poner el share a disposición de una cuenta consumidora dependen de si es un share directo, un listing o una configuración por regiones. El ejemplo ilustra el principio, no un workflow de Marketplace completo. El consumidor no puede modificar las tablas compartidas ni conceder grants de tabla ordinarios sobre sus objetos como si fueran locales.
 
 **No confundir con Zero-copy Cloning:** el sharing expone objetos que mantiene el proveedor; un clone crea objetos clonados en el entorno propio y puede divergir con cambios posteriores. Ambos evitan copiar físicamente todos los datos al inicio, pero resuelven necesidades distintas.
+
+**Alternativas relacionadas según la necesidad de colaboración:**
+
+| Necesidad | Preparación de Snowflake |
+|---|---|
+| Compartir datos sin copiarlos | **Secure Data Sharing** con tablas o **secure views** |
+| Distribuir datos con metadatos, solicitudes o monetización | **Listing** privado, público o interno |
+| Consultar datos de otra región o nube sin configurar replicación manual | **Listing** con **Cross-Cloud Auto-Fulfillment** |
+| Analizar datos de varios participantes sin revelar filas individuales | **Data Clean Room** |
+| Preparar un dataset actualizado antes de compartirlo | **Dynamic table** o pipeline de streams/tasks |
+
+Para filtrar datos por cuenta consumidora, la vía más habitual es una secure view que compare `CURRENT_ACCOUNT()` con la cuenta autorizada. Las row access y masking policies pueden reforzar el acceso, pero no sustituyen el mecanismo de compartir ni hacen visible el dato al proveedor del otro participante.
 
 ### Datos estructurados, semiestructurados y no estructurados
 
@@ -785,3 +922,34 @@ METERING_DAILY_HISTORY` muestra 40 créditos diarios de Cloud Services.
 | 74 | **B, D** | El reclustering reescribe particiones (que son inmutables): las versiones anteriores ocupan Time Travel y Fail-safe. Es serverless y la tabla sigue disponible mientras tanto. |
 | 76 | **D** | Las tablas externas admiten streams `INSERT_ONLY`. `APPEND_ONLY` es para tablas estándar. |
 | 77 | **B** | `to_pandas()` y `collect()` **traen los datos al cliente**. Hay que transformar con Snowpark (push-down) y traer solo el resultado reducido. |
+
+Sí. Si venís del mundo de datos tradicional, podés pensar que un Feature Store es una especie de "repositorio central de variables para Machine Learning".
+
+La palabra feature en ML significa una variable de entrada que usa un modelo.
+
+Snowflake no permite cambiar el tipo de una tabla con ALTER TABLE.
+
+A. `REFRESH_MODE`: con `INCREMENTAL` (cuando la consulta lo admite), solo se procesan los cambios desde el último refresco, en lugar de un `FULL` que recalcula todo. en dynamic table
+
+C. Otorgar al recurso compartido `REFERENCE_USAGE` sobre `ref_db` (`GRANT REFERENCE_USAGE ON DATABASE ref_db TO SHARE s_ventas;`), lo que permite que una vista segura compartida haga referencia a objetos de otra base de datos.
+
+¿Qué tres objetos se pueden agregar directamente a un recurso compartido?
+
+A. Una tabla
+
+B. Una vista segura
+
+D. Una UDF segura
+
+B. Publicar un listado con Cross-Cloud Auto-Fulfillment, para que Snowflake replique automáticamente los datos a las regiones donde hay consumidores.
+
+D. Como el proveedor paga el cómputo de las cuentas de lector, conviene crear almacenes virtuales pequeños con `AUTO_SUSPEND` bajo y asignarles monitores de recursos con cuotas y `SUSPEND`.
+
+B. El proveedor paga la replicación (cómputo y transferencia) y el almacenamiento en cada región, y define la frecuencia de actualización de los datos replicados.
+
+Los warehouses Gen2 **no están disponibles** en los tamaños X5LARGE y X6LARGE.
+
+Snowflake Feature Store: permite definir una vez las entidades y las feature views, mantenerlas actualizadas y reutilizarlas de forma consistente en entrenamiento e inferencia.
+
+
+La función de ML FORECAST (por ejemplo, CREATE SNOWFLAKE.ML.FORECAST ... y después llamar a su método de pronóstico), que entrena y pronostica sin escribir código de ML.

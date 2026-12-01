@@ -352,6 +352,8 @@ Una row access policy filtra filas durante la consulta; los usuarios pueden ejec
 
 Como atajo de examen, la guía C03 utilizada aquí asocia varias capacidades avanzadas de gobernanza —como masking, row access policies, tagging/clasificación y `ACCESS_HISTORY`— con Enterprise; Tri-Secret Secure, conectividad privada y failover se asocian con Business Critical. La disponibilidad concreta depende de la función, región, cuenta y versión de la guía.
 
+**Edición mínima de Dynamic Data Masking:** Enterprise. La capacidad se incluye bajo el conjunto de gobernanza avanzada de masking policies y row access policies.
+
 Como regla general, una tabla o vista tiene una row access policy efectiva y una columna tiene una masking policy efectiva. Cuando ambas se aplican, la row access policy filtra las filas y luego la masking policy transforma los valores de las filas que siguen visibles. Para imponer “puede filtrar por la columna pero no verla”, evalúa una projection policy en lugar de tratar masking y row access como equivalentes.
 
 #### Ejemplo de row access policy
@@ -506,6 +508,55 @@ Al estudiar una política de privacidad, identifica qué riesgo limita (por ejem
 
 Estas políticas no son intercambiables con row access ni masking. Aprende el riesgo que controla cada una; detalles de sintaxis, disponibilidad y restricciones se deben confirmar en la documentación vigente.
 
+### Preparación de privacidad para sharing y clean rooms
+
+Las políticas de privacidad tienen usos relacionados, pero no cumplen exactamente la misma función:
+
+- **Secure view + share:** comparte solo las filas o columnas que el proveedor autorizó. Es útil para data sharing entre cuentas conocidas; puede combinarse con `CURRENT_ACCOUNT()` para aplicar filtros por consumidor.
+- **Projection, masking y row access policies:** pueden impedir ver una columna, enmascarar valores o limitar filas dentro del entorno compartido.
+- **Aggregation, projection y join policies:** son útiles en **Data Clean Rooms** para requerir grupos mínimos, ocultar columnas y limitar columnas autorizadas para cruces.
+- **Differential privacy:** añade ruido controlado a resultados agregados para reducir el riesgo de inferencia sobre individuos.
+
+En un Data Clean Room, la preparación suele ser más estricta: el proveedor crea plantillas aprobadas y el consumidor puede ejecutar solo esas consultas. Ninguna parte recibe las filas individuales de la otra; el resultado se limita a datos agregados permitidos.
+
+**Permisos habituales para crear y administrar un Data Clean Room:**
+
+- **`ACCOUNTADMIN`:** suele utilizarse para instalar o activar la aplicación, crear recursos de cuenta y delegar la administración del clean room.
+- **Permisos sobre objetos:** `CREATE DATABASE`, `CREATE SCHEMA`, `CREATE TABLE` y acceso de `USAGE`/`SELECT` a los datos que participarán.
+- **Warehouse:** `USAGE` sobre el warehouse; `OPERATE` si el rol debe administrarlo o iniciarlo según el flujo.
+- **Sharing:** privilegios para crear shares o listings y agregar las cuentas participantes.
+- **Políticas de privacidad:** permisos para crear y aplicar aggregation, projection y join policies; requisitos adicionales si se usa privacidad diferencial.
+- Las cuentas y roles exactos deben revisar los privilegios que solicita la aplicación o el proveedor, porque el rol propietario y el funcionamiento pueden variar según la edición y la configuración vigente.
+
+**Cuadro de preparación de funcionalidades relacionadas:**
+
+| Funcionalidad | Qué debe estar preparado antes de usarla |
+|---|---|
+| **Masking policy** | Definir la política, aplicarla a las columnas y verificar los roles que reciben el valor visible. |
+| **Row access policy** | Definir la condición de acceso y asignarla a las tablas o vistas correspondientes. |
+| **Privacy policy** | Configurar el tratamiento permitido y asociarlo al flujo o contexto de datos habilitado. |
+| **Secure view + share** | Crear la vista segura, los grants y el share; probar el acceso simulado del consumidor. |
+| **Data Clean Room** | Crear el room, preparar datos y políticas y aprobar las plantillas que puede ejecutar cada participante. |
+| **Listing** | Preparar metadatos, términos, visibilidad y modalidad de acceso; configurar cumplimiento entre regiones si aplica. |
+| **Replication / failover** | Crear los objetos replicados y los grupos; establecer la cuenta secundaria y los permisos de promoción. |
+
+### Matriz de permisos de gobernanza
+
+| Funcionalidad | Permisos o roles principales |
+|---|---|
+| **Crear usuarios/roles** | `USERADMIN` o privilegios delegados de `CREATE USER` y `CREATE ROLE`. |
+| **Conceder/revocar grants** | `MANAGE GRANTS`/`SECURITYADMIN` sobre el ámbito correspondiente. |
+| **Crear/administrar warehouses** | `CREATE WAREHOUSE` en la cuenta; los consumidores necesitan `USAGE` y las operaciones requieren `OPERATE`/`MODIFY`/`MONITOR`. |
+| **Row access / masking / projection / aggregation / join policies** | Privilegios `CREATE` sobre políticas y permisos `APPLY` sobre tablas/columnas/vistas; la disponibilidad exacta depende del tipo y edición. |
+| **Classification / tags** | Privilegios de creación y aplicación de tags; permisos de ejecución sobre el perfil o proceso de clasificación habilitado. |
+| **Network policies** | `CREATE NETWORK POLICY` y privilegios de administración para aplicarlas a cuenta o usuario. |
+| **Authentication / password policies** | Administración mediante roles habilitados, habitualmente `SECURITYADMIN` o `ACCOUNTADMIN`, según el ámbito. |
+| **Resource monitor** | `CREATE RESOURCE MONITOR` y administración asociada a `ACCOUNTADMIN` o delegación vigente; asignar y suspender almacenes requiere control adecuado. |
+| **Budget** | Permisos específicos del objeto de sistema o base de datos; un budget no otorga permisos sobre los recursos que monitorea. |
+| **Trust Center** | Rol con acceso y permisos de supervisión para ejecutar análisis y revisar hallazgos. |
+| **Alertas / notificaciones** | `CREATE ALERT` o privilegio equivalente, `EXECUTE ALERT`, warehouse o cómputo serverless y destinos verificados. |
+| **Linaje / ACCOUNT_USAGE** | Rol con acceso a `SNOWFLAKE.ACCOUNT_USAGE` o database role de uso/vistas correspondientes. |
+
 ### Snowflake Horizon y linaje
 
 Snowflake Horizon reúne capacidades de gobernanza, descubrimiento y cumplimiento. Para este dominio, recuerda las tareas que habilita: descubrir activos, clasificar datos, administrar políticas y comprender linaje.
@@ -514,6 +565,43 @@ Snowflake Horizon reúne capacidades de gobernanza, descubrimiento y cumplimient
 - La vista `SNOWFLAKE.ACCOUNT_USAGE.OBJECT_DEPENDENCIES` puede ayudar a revisar dependencias entre objetos; no debe confundirse con un historial completo de cada fila o transformación SQL.
 - Views como `ACCESS_HISTORY`, `LOGIN_HISTORY`, `GRANTS_TO_USERS` y `GRANTS_TO_ROLES` permiten análisis de acceso/auditoría, sujeto a permisos y latencia.
 - Las vistas de `ACCOUNT_USAGE` son telemetría histórica con latencia; no son un panel operativo en tiempo real.
+
+#### Qué se puede revisar con `ACCESS_HISTORY`
+
+`SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY` registra actividad de acceso a objetos asociada con consultas y es útil para auditoría y linaje:
+
+| Campo/estructura | Qué ayuda a investigar |
+|---|---|
+| `QUERY_ID`, `QUERY_START_TIME` | Identificar la consulta y cuándo ocurrió. |
+| `USER_NAME` | Identificar qué usuario ejecutó la consulta. |
+| `DIRECT_OBJECTS_ACCESSED` | Objetos referenciados directamente por la consulta. |
+| `BASE_OBJECTS_ACCESSED` | Objetos base a los que se llegó a través de vistas u otras referencias. |
+| `OBJECTS_MODIFIED` | Objetos modificados por la consulta, útil para revisar escrituras/cambios. |
+
+Ejemplo de auditoría básica:
+
+```sql
+SELECT
+  QUERY_ID,
+  QUERY_START_TIME,
+  USER_NAME,
+  DIRECT_OBJECTS_ACCESSED,
+  BASE_OBJECTS_ACCESSED,
+  OBJECTS_MODIFIED
+FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY
+WHERE QUERY_START_TIME >= DATEADD('day', -7, CURRENT_TIMESTAMP())
+  AND USER_NAME = 'ANALYST_USER'
+ORDER BY QUERY_START_TIME DESC;
+```
+
+**No confundir las fuentes:**
+
+- `ACCESS_HISTORY`: qué objetos fueron accedidos o modificados por consultas; permite filtrar por usuario y estudiar linaje.
+- `GRANTS_TO_USERS` / `GRANTS_TO_ROLES`: qué roles o privilegios fueron otorgados. No son el registro de consultas que el usuario ejecutó.
+- `QUERY_HISTORY`: texto/estado/duración de consultas, incluyendo información para investigar ejecuciones fallidas; no reemplaza el linaje por objeto de `ACCESS_HISTORY`.
+- `OBJECT_DEPENDENCIES`: dependencias entre objetos, no eventos de acceso ejecutados por usuarios.
+
+Como regla de examen, si preguntan por consultas de un usuario o por objetos modificados mediante una consulta, `ACCESS_HISTORY` puede responder **ambas** (A y D en la pregunta de práctica). La disponibilidad y el detalle dependen de la edición, permisos y latencia de `ACCOUNT_USAGE`.
 
 ### Cifrado y gestión de claves
 
@@ -862,3 +950,29 @@ SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY	365 días	Hasta ~90 minutos
 Objeto	Alcance
 NETWORK POLICY	Account-level object
 NETWORK RULE	Schema-level object
+
+SHOW GRANTS TO ROLE → quién recibió el rol. ✅
+SHOW GRANTS ON ROLE → privilegios sobre el objeto rol.
+
+✅ Snowflake almacena únicamente la clave pública.
+
+✅ La clave privada puede protegerse con passphrase.
+
+Con Okta + SCIM, normalmente:
+
+se sincronizan usuarios;
+se sincronizan grupos;
+esos grupos se materializan como roles en Snowflake.
+
+Por eso:
+
+✅ Se crea o sincroniza un rol como DATA_ANALYSTS y los usuarios reciben ese rol.
+
+Al ejecutar:
+
+SQL
+ALTER ACCOUNT SET NETWORK_POLICY = np_vpn;
+
+la nueva política reemplaza a la anterior.
+
+No hace falta borrar primero la existente.

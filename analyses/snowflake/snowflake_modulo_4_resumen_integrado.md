@@ -217,6 +217,19 @@ Buenas prácticas complementarias:
 
 ## 4.2 Optimizar consultas
 
+### Permisos por servicio de optimización
+
+| Funcionalidad | Permisos principales |
+|---|---|
+| **Query Profile / Query History** | Permisos de monitoreo sobre la cuenta/warehouse y acceso a las vistas o funciones de historial habilitadas. |
+| **Query Acceleration Service** | Privilegios para modificar el warehouse y habilitar `ENABLE_QUERY_ACCELERATION`; el rol que consulta solo necesita acceso normal a sus objetos. |
+| **Search Optimization Service** | Privilegio `ADD SEARCH OPTIMIZATION` sobre la tabla y acceso/privilegios de administración que permita crear y mantener la estructura. |
+| **Clustering / Automatic Clustering** | Privilegio para alterar la tabla y aplicar el clustering key; mantenimiento serverless sujeto a permisos y edición/configuración. |
+| **Materialized view** | `CREATE MATERIALIZED VIEW` en el schema y acceso de lectura a los objetos base; puede requerir warehouse o cómputo serverless según el refresco. |
+| **Views estándar** | `CREATE VIEW` en el schema y privilegios de lectura sobre las tablas referenciadas. |
+| **User-defined SQL/Python functions** | `CREATE FUNCTION` y permisos sobre los objetos o paquetes usados; los UDF deben satisfacer las restricciones de edición y lenguaje. |
+| **Stored procedures** | `CREATE PROCEDURE` en el schema y, según owner/caller rights, privilegios sobre warehouse y objetos ejecutados dentro del procedimiento. |
+
 ### Técnicas SQL básicas antes de servicios especializados
 
 Antes de habilitar servicios o agregar clustering:
@@ -289,6 +302,9 @@ SELECT SYSTEM$CLUSTERING_INFORMATION(
 ```
 
 - Busca columnas usadas de forma frecuente en filtros selectivos, rangos, agrupaciones o joins relevantes.
+- Columnas usadas frecuentemente en filtros selectivos o predicados combinados son candidatas recomendables.
+- No descartes o elijas una columna solo por su cardinalidad. Revisa el patrón real de consultas y la distribución física.
+- Un `VARIANT` completo no es automáticamente una buena clave; una expresión sobre una ruta semiestructurada puede ser más representativa si se usa en filtros.
 - No añadas una clave por defecto a cada tabla. Tablas pequeñas o consultas que leen todo pueden no beneficiarse.
 - Una clave mal elegida o demasiado compleja puede aumentar costo de mantenimiento sin mejorar los scans.
 - **Automatic Clustering** puede reorganizar microparticiones para mantener el clustering, usando compute serverless con costo asociado.
@@ -627,3 +643,455 @@ Son conceptos relacionados con transformación/desarrollo, pero para el objetivo
 - [Apuntes snowflake dominio 4 (DOCX)](./snowflake%20dominio%204.docx)
 - [notes.md](./notes.md)
 - [Complemento falta_modulo_4.md](./falta_modulo_4.md) (integrado selectivamente; retenciones, latencias, ediciones, elegibilidad y costos pueden cambiar y deben verificarse en documentación vigente).
+
+
+| 5 | **A** | Una función sobre la columna filtrada impide el pruning. Un rango sobre la columna sin transformar lo recupera. B también aplica funciones sobre la columna. |
+
+| 23 | **B** | La salida de `SHOW` en `RESULT_SCAN` tiene columnas en **minúscula**, que se escriben entre comillas dobles. Sin comillas, Snowflake las pasa a mayúscula y no las encuentra. |
+Las columnas devueltas por los comandos SHOW aparecen con nombres sensibles al caso y normalmente deben referenciarse entre comillas dobles, por ejemplo:
+
+| 24 | **D** | `COUNT(*)` sin filtro y `MIN`/`MAX` sobre columnas numéricas o de fecha se resuelven con metadatos. Un `WHERE`, `AVG` o `COUNT DISTINCT` requieren leer los datos. |
+
+| 29 | **C, E** | El null de JSON es un **valor VARIANT**, no un NULL de SQL. `IS_NULL_VALUE()` lo detecta. Una clave inexistente devuelve un NULL de SQL. |
+| 30 | **D** | Al expandir un **objeto**, FLATTEN devuelve el nombre en `KEY` y el valor en `VALUE`. `INDEX` es para arrays. |
+
+Truco para memorizar
+Existe la clave → IS_NULL_VALUE()
+No existe la clave → IS NULL
+
+| 31 | **B** | `OUTER => TRUE` conserva las filas con arrays vacíos o NULL, como un LEFT JOIN. |
+| 32 | **C** | Un FLATTEN encadenado: el segundo recibe `i.value:tags` del primero. |
+| 33 | **A** | `RECURSIVE => TRUE` recorre todos los niveles, y `PATH` da la ruta completa de cada elemento. Sin `RECURSIVE` solo se expande el primer nivel. |
+| 34 | **D** | `TRY_PARSE_JSON` devuelve NULL en lugar de fallar, así se procesa todo y se pueden encontrar las filas inválidas. |
+| 35 | **B** | `OBJECT_CONSTRUCT` **omite** las claves con valor NULL; `OBJECT_CONSTRUCT_KEEP_NULL` las conserva. |
+| 36 | **A, D** | `ARRAY_AGG` → ARRAY; `LISTAGG` → VARCHAR. Las dos admiten `WITHIN GROUP (ORDER BY ...)`. |
+| 38 | **B, C** | Scoped URL = temporal, con los privilegios de quien la genera. Prefirmada = `expiration_time` en segundos y sin autenticación (en stages internos requiere SSE). File URL = permanente y requiere privilegios. |
+| 39 | **D** | Dentro de una UDF o un procedimiento, los archivos se leen con `SnowflakeFile.open()` a partir de una URL de archivo. |
+| 40 | **A** | Las funciones que leen archivos de stages internos requieren el cifrado **`SNOWFLAKE_SSE`**. El cifrado por defecto (`SNOWFLAKE_FULL`) no sirve. |
+
+Sí. Estas cuatro funcionalidades están relacionadas porque permiten generar agregaciones en múltiples niveles en una sola consulta, evitando escribir varios GROUP BY y combinar resultados con UNION ALL.
+
+1. GROUP BY ROLLUP
+
+ROLLUP genera subtotales siguiendo una jerarquía de izquierda a derecha.
+
+Sintaxis
+SQL
+SELECT region,
+country,
+SUM(sales)
+FROM sales
+GROUP BY ROLLUP(region, country);
+ 
+
+Equivale a:
+
+SQL
+GROUPING SETS (
+(region, country),
+(region),
+()
+)
+Ejemplo
+
+Tabla:
+
+REGION	COUNTRY	SALES
+Americas	USA	100
+Americas	Canada	50
+Europe	Spain	80
+Europe	France	70
+
+Consulta:
+
+SQL
+SELECT region,
+country,
+SUM(sales) total_sales
+FROM sales
+GROUP BY ROLLUP(region, country)
+ORDER BY 1,2;
+
+Resultado:
+
+REGION	COUNTRY	TOTAL_SALES
+Americas	Canada	50
+Americas	USA	100
+Americas	NULL	150
+Europe	France	70
+Europe	Spain	80
+Europe	NULL	150
+NULL	NULL	300
+Interpretación
+Plain Text
+Region + Country → detalle
+Region → subtotal
+() → total general
+ 
+
+El orden importa:
+
+SQL
+ROLLUP(region, country)
+
+No es igual a:
+
+SQL
+ROLLUP(country, region)
+
+porque la jerarquía cambia.
+
+2. GROUP BY CUBE
+
+CUBE calcula todas las combinaciones posibles de agregación.
+
+Sintaxis
+SQL
+GROUP BY CUBE(region, country)
+
+Con 2 columnas genera:
+
+SQL
+GROUPING SETS (
+(region,country),
+(region),
+(country),
+()
+)
+Ejemplo
+SQL
+SELECT region,
+country,
+SUM(sales)
+FROM sales
+GROUP BY CUBE(region, country);
+ 
+
+Resultado conceptual:
+
+REGION	COUNTRY	SUM
+Americas	USA	100
+Americas	Canada	50
+Europe	Spain	80
+Europe	France	70
+Americas	NULL	150
+Europe	NULL	150
+NULL	USA	100
+NULL	Canada	50
+NULL	Spain	80
+NULL	France	70
+NULL	NULL	300
+Cantidad de agrupaciones
+
+Para N columnas:
+
+Plain Text
+CUBE = 2^N grouping sets
+
+Ejemplos:
+
+Columnas	Sets
+2	4
+3	8
+4	16
+5	32
+
+Por eso puede crecer muy rápido.
+
+3. GROUPING SETS
+
+Es la forma más flexible.
+
+Permite definir exactamente qué agrupaciones quieres.
+
+Sintaxis
+SQL
+GROUP BY GROUPING SETS (
+(region, country),
+(region),
+()
+)
+Ejemplo
+
+Supongamos que quieres:
+
+detalle por región y país
+subtotal por región
+total general
+
+pero NO subtotal por país.
+
+Entonces:
+
+SQL
+SELECT region,
+country,
+SUM(sales)
+FROM sales
+GROUP BY GROUPING SETS (
+(region,country),
+(region),
+()
+);
+
+Es exactamente equivalente al ROLLUP anterior.
+
+Otro ejemplo:
+
+SQL
+GROUP BY GROUPING SETS(
+(region),
+(product),
+()
+)
+ 
+
+Genera:
+
+Plain Text
+ventas por región
+ventas por producto
+total general
+
+sin generar ninguna combinación extra.
+
+4. Función GROUPING
+
+Aquí aparece un problema.
+
+Cuando usas ROLLUP/CUBE/GROUPING SETS, Snowflake introduce valores NULL para representar subtotales.
+
+Pero:
+
+SQL
+NULL
+
+puede significar dos cosas:
+
+el dato realmente era NULL
+es una fila agregada por ROLLUP/CUBE
+
+Para distinguirlos se usa GROUPING().
+
+Sintaxis
+SQL
+GROUPING(columna)
+
+Retorna:
+
+Valor	Significado
+0	Columna presente en el grupo
+1	Columna agregada por ROLLUP/CUBE
+Ejemplo
+SQL
+SELECT region,
+country,
+SUM(sales),
+GROUPING(region) AS g_region,
+GROUPING(country) AS g_country
+FROM sales
+GROUP BY ROLLUP(region,country);
+
+Resultado conceptual:
+
+REGION	COUNTRY	SUM	G_REGION	G_COUNTRY
+Americas	USA	100	0	0
+Americas	Canada	50	0	0
+Americas	NULL	150	0	1
+Europe	NULL	150	0	1
+NULL	NULL	300	1	1
+Uso típico
+
+Etiquetar subtotales:
+
+SQL
+SELECT
+CASE
+WHEN GROUPING(region)=1 THEN 'TOTAL'
+ELSE region
+END AS region_label,
+SUM(sales)
+FROM sales
+GROUP BY ROLLUP(region);
+
+Resultado:
+
+Plain Text
+Americas 150
+Europe 150
+TOTAL 300
+Comparación rápida
+Función	Qué genera
+ROLLUP	Jerarquía de subtotales
+CUBE	Todas las combinaciones posibles
+GROUPING SETS	Las combinaciones que tú indiques
+GROUPING()	Identifica si una fila es subtotal/total
+Truco para examen SnowPro
+
+Memoriza:
+
+Plain Text
+ROLLUP = jerarquía
+CUBE = potencia (2^N combinaciones)
+GROUPING SETS = control total
+GROUPING() = distinguir filas agregadas
+
+Y una equivalencia muy preguntada:
+
+SQL
+GROUP BY ROLLUP(a,b,c)
+
+es igual a:
+
+SQL
+GROUP BY GROUPING SETS (
+(a,b,c),
+(a,b),
+(a),
+()
+)
+
+mientras que
+
+SQL
+GROUP BY CUBE(a,b,c)
+
+es igual a:
+
+SQL
+GROUP BY GROUPING SETS (
+(a,b,c),
+(a,b),
+(a,c),
+(b,c),
+(a),
+(b),
+(c),
+()
+)
+
+Es decir, ROLLUP genera N+1 agrupaciones, mientras que CUBE genera 2^N agrupaciones, una diferencia muy importante para rendimiento y para preguntas de certificación.
+
+**Pregunta 46** (4.4 Marco de ventana por defecto) [Selección única]
+```sql
+SELECT cliente_id, fecha, monto,
+       SUM(monto) OVER (PARTITION BY cliente_id ORDER BY fecha) AS acumulado
+FROM pagos;
+```
+El cliente 7 tiene tres pagos: 2026-01-01 (100), **2026-01-05 (50)** y **2026-01-05 (30)**.
+¿Qué valores de `acumulado` se obtienen para el cliente 7?
+A. 100, 150, 180
+B. 180, 180, 180
+C. 100, 180, 180
+D. 100, 50, 30
+ C?
+
+ | 47 | **A** | Con el marco por defecto, `LAST_VALUE` devuelve la fila actual (o la última del grupo de empates). Hay que extender el marco hasta `UNBOUNDED FOLLOWING`. |
+ SELECT cliente_id, fecha,
+       LAST_VALUE(estado) OVER (PARTITION BY cliente_id ORDER BY fecha) AS ultimo_estado
+FROM eventos;
+```
+El objetivo era ver en **cada fila** el último estado del cliente, pero `ultimo_estado` muestra el estado de esa misma fila.
+¿Qué corrección corresponde?
+A. Indicar el marco completo: `... ORDER BY fecha ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`.
+B. Reemplazar `LAST_VALUE` por `LAG`.
+C. Quitar `PARTITION BY`.
+D. Agregar `IGNORE NULLS`.
+
+| 50 | **C** | `LAG(valor, 1, 0)` usa 0 como valor por defecto, e `IGNORE NULLS` salta los nulos. LEAD trae el valor siguiente. |
+
+**Pregunta 51** (4.4 Promedio móvil) [Selección única]
+Con **una fila por día** por tienda, hay que calcular el promedio móvil de ventas de los **últimos 7 días, incluido el día actual**.
+¿Qué expresión es correcta?
+A. `AVG(ventas) OVER (PARTITION BY tienda ORDER BY fecha ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)`
+B. `AVG(ventas) OVER (PARTITION BY tienda ORDER BY fecha ROWS BETWEEN 7 PRECEDING AND CURRENT ROW)`
+C. `AVG(ventas) OVER (PARTITION BY tienda)`
+D. `AVG(ventas) OVER (PARTITION BY tienda ORDER BY fecha ROWS BETWEEN CURRENT ROW AND 6 FOLLOWING)`
+
+```sql
+MERGE INTO dim_cliente d USING stg_cliente s ON d.cliente_id = s.cliente_id
+WHEN MATCHED THEN UPDATE SET d.email = s.email
+WHEN NOT MATCHED THEN INSERT (cliente_id, email) VALUES (s.cliente_id, s.email);
+```
+`stg_cliente` tiene **dos filas** para el `cliente_id = 15` (con emails distintos), y el `MERGE` falla.
+¿Qué explica el fallo y cómo se corrige?
+A. `MERGE` no admite `UPDATE` e `INSERT` juntos.
+B. Varias filas del origen coinciden con la misma fila del destino, así que el `UPDATE` sería **no determinista**, y por defecto (`ERROR_ON_NONDETERMINISTIC_MERGE = TRUE`) Snowflake da error. Hay que **deduplicar el origen**, por ejemplo con `QUALIFY ROW_NUMBER() OVER (PARTITION BY cliente_id ORDER BY updated_at DESC) = 1`.
+C. Falta una clave primaria en `dim_cliente`.
+D. Hay que usar `MERGE ... FORCE`.
+
+**Pregunta 55** (4.4 ASOF JOIN) [Selección única]
+Hay que asignar a cada **operación** (con `ts_operacion`) la **cotización vigente** del instrumento: la última cotización con `ts_cotizacion <= ts_operacion`. Un join con desigualdad y `MAX()` genera una explosión de filas.
+¿Qué construcción corresponde?
+A. `CROSS JOIN` con `QUALIFY`.
+B. `LEFT JOIN ... ON o.ts_operacion = c.ts_cotizacion`.
+C. `ASOF JOIN cotizaciones c MATCH_CONDITION (o.ts_operacion >= c.ts_cotizacion) ON o.instrumento = c.instrumento`
+D. `LATERAL FLATTEN` sobre las cotizaciones.
+
+**Pregunta 56** (4.4 UNION frente a UNION ALL) [Selección única]
+Una vista combina `ventas_2025` y `ventas_2026`. Por diseño, no puede haber filas duplicadas entre ambas tablas. El Query Profile muestra un operador `Aggregate` costoso al final, que no aparece en ninguna de las dos consultas por separado.
+¿Qué cambio reduce el trabajo sin alterar el resultado?
+A. Agregar `DISTINCT` en cada `SELECT`.
+B. Agregar un `ORDER BY` antes del `UNION`.
+C. Convertir la vista en una vista segura.
+D. Reemplazar `UNION` por `UNION ALL`, porque `UNION` elimina duplicados con un paso de agregación innecesario en este caso.
+
+---
+
+**Pregunta 57** (4.4 Conteo aproximado y combinable) [Selección única]
+Un equipo calcula todas las noches los **usuarios únicos diarios** sobre miles de millones de eventos, y quiere obtener los únicos **mensuales** combinando esos resultados diarios, **sin volver a leer** todos los eventos del mes. Acepta un pequeño margen de error.
+¿Qué técnica corresponde?
+A. Guardar el estado diario con `HLL_ACCUMULATE(usuario_id)` y combinarlo con `HLL_COMBINE`, para después estimar con `HLL_ESTIMATE`.
+B. Sumar los `COUNT(DISTINCT)` diarios.
+C. Usar `APPROX_TOP_K` diario.
+D. Usar `COUNT(DISTINCT)` sobre una vista materializada mensual con JOIN.
+
+---
+
+**Pregunta 58** (4.4 Sintaxis de SQL moderno) [Seleccione 2 de 5]
+¿Cuáles **dos** sentencias son válidas en Snowflake?
+A. `SELECT * EXCEPT (password) FROM usuarios;`
+B. `SELECT region, canal, SUM(monto) FROM ventas GROUP BY 1, 2 HAVING ALL;`
+C. `SELECT * EXCLUDE (password, token) FROM usuarios;`
+D. `SELECT region, canal, SUM(monto) FROM ventas GROUP BY ALL;`
+E. `SELECT TOP 10 PERCENT * FROM ventas;`
+
+---
+
+**Pregunta 59** (4.4 Agregación condicional) [Selección única]
+Hay que calcular, en **una sola pasada** sobre `PEDIDOS`, cuántos pedidos tiene cada región en estado `ENTREGADO` y cuántos en estado `CANCELADO`.
+¿Qué consulta es la más eficiente y correcta?
+A. Dos consultas con `WHERE estado = ...` unidas con `UNION`.
+B. `SELECT region, COUNT_IF(estado = 'ENTREGADO') AS entregados, COUNT_IF(estado = 'CANCELADO') AS cancelados FROM pedidos GROUP BY region;`
+C. `SELECT region, COUNT(estado = 'ENTREGADO'), COUNT(estado = 'CANCELADO') FROM pedidos GROUP BY region;`
+D. `SELECT region, estado, COUNT(*) FROM pedidos GROUP BY region QUALIFY estado IN ('ENTREGADO','CANCELADO');`
+
+---
+
+**Pregunta 60** (4.4 ORDER BY en subconsultas) [Selección única]
+Un ingeniero ve esta consulta en un pipeline:
+```sql
+WITH base AS (SELECT * FROM ventas ORDER BY fecha),
+     filtrado AS (SELECT * FROM base WHERE region = 'AR' ORDER BY monto)
+SELECT cliente_id, SUM(monto) FROM filtrado GROUP BY cliente_id ORDER BY 2 DESC;
+```
+¿Qué mejora corresponde?
+A. Agregar `LIMIT` en cada CTE para que el ORDER BY se aplique.
+B. Convertir las CTE en tablas temporales ordenadas.
+C. Quitar los `ORDER BY` de las CTE: no garantizan el orden del resultado final y pueden agregar un trabajo de ordenamiento innecesario. Solo hace falta el `ORDER BY` final.
+D. Mover todos los `ORDER BY` a un `QUALIFY`.
+
+---
+---
+
+
+
+funciona en snowflake
+SELECT * EXCLUDE (...)
+SELECT * REPLACE (...)
+SELECT * RENAME (...)
+GROUP BY ALL
+
+count_if()
+
+Una función de tabla devuelve filas y se invoca en el FROM mediante TABLE(...), usando los datos de cada pedido. La opción D no proporciona la sintaxis necesaria para pasarle esa columna.
