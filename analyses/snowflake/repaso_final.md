@@ -171,6 +171,10 @@
 - Key-pair: Snowflake guarda solo la clave **pública**; se rota con `RSA_PUBLIC_KEY_2`, y `DESC USER` muestra la huella (`_FP`).
 - Los usuarios `TYPE = SERVICE` no tienen contraseña.
 - Exigir MFA → **authentication policy**. Largo y vencimiento de contraseñas → **password policy**.
+- **SQL API / API REST:** autenticación por OAuth, key-pair o Workload Identity Federation (WIF) según el escenario.
+- **WIF** permite usar la identidad federada de una carga de trabajo compatible sin distribuir una clave privada persistente.
+- Un proveedor externo de identidad puede emitir los tokens; configura Snowflake con una **security integration `EXTERNAL_OAUTH`** para validar esos tokens.
+- **API integration ≠ security integration:** la API integration configura endpoints para external functions; no autentica solicitudes entrantes a la SQL API.
 - Network policy: la de **usuario** reemplaza a la de **cuenta**; la lista de **bloqueo gana**; hay **una sola** activa por cuenta. Una network rule sin una política **asignada** no hace nada. `EGRESS`/`HOST_PORT` es para salida, no para el ingreso.
 - Identificador preferido: **`orgname-account_name`**.
 - **"Inicio de sesión y seguimiento" = logging and tracing** → event table, `LOG_LEVEL`, `TRACE_LEVEL`.
@@ -232,22 +236,31 @@
 - Para pocos archivos conocidos, `FILES` (máximo 1.000 en la referencia actual) suele ser más eficiente; `PATTERN` es regex y puede ser más costoso.
 - Metadatos de carga: **64 días en COPY, 14 en Snowpipe**. Son **de la tabla**: `CREATE OR REPLACE` y `TRUNCATE` los **borran**.
 - Si el archivo cambia (otro ETag), **se vuelve a cargar**.
-- `FORCE` = carga todo · `LOAD_UNCERTAIN_FILES` = carga los de más de 64 días sin metadatos.
+- `FORCE = TRUE` vuelve a cargar todos los archivos, aunque figuren como cargados; puede duplicar datos. `LOAD_UNCERTAIN_FILES = TRUE` incluye archivos cuyo estado de carga es desconocido después de expirar los metadatos (se cumplen condiciones de antigüedad de más de 64 días); por defecto se omiten.
 - **`ON_ERROR` por defecto: COPY = `ABORT_STATEMENT` · Snowpipe = `SKIP_FILE`.** El porcentaje va entre comillas: `'SKIP_FILE_10%'`.
-- `VALIDATION_MODE` **no admite transformaciones**. `RETURN_n_ROWS` falla en el primer error.
+- `SKIP_FILE_n` omite el archivo cuando las filas con error llegan al número `n`; `'SKIP_FILE_n%'` lo omite cuando el porcentaje supera `n%`.
+- `SIZE_LIMIT` limita los bytes de datos que carga una sentencia; no limita el tamaño de cada archivo ni el número de filas.
+- `VALIDATION_MODE` **no admite transformaciones** ni `MATCH_BY_COLUMN_NAME`. `RETURN_n_ROWS` falla al encontrar el primer error.
 - `VALIDATE(t, JOB_ID => '_last')` revisa la última carga **de la sesión**; para otra sesión, se usa el query ID.
-- Transformaciones de COPY: **sin WHERE, JOIN, GROUP BY ni FLATTEN**.
-- `PARSE_HEADER` **no** se combina con `SKIP_HEADER`.
-- `STRIP_OUTER_ARRAY` = una fila por elemento del array JSON.
-- `MATCH_BY_COLUMN_NAME` = mapear por nombre. `INFER_SCHEMA` + `USING TEMPLATE` + `ENABLE_SCHEMA_EVOLUTION` = esquema automático.
-- `PATTERN` es una **expresión regular**. Si `PURGE` no tiene permiso de borrado, el COPY **no falla**.
+- `RETURN_FAILED_ONLY = TRUE` filtra el resultado de COPY para mostrar solo archivos fallidos; no cambia qué filas intenta cargar.
+- Transformaciones de COPY permiten seleccionar/reordenar columnas y hacer casts con un subconjunto de funciones; **no** admiten `WHERE`, `JOIN`, `GROUP BY` ni `FLATTEN`. `MATCH_BY_COLUMN_NAME` e `INFER_NESTED_TYPES` no se combinan con una transformación `SELECT`.
+- `PARSE_HEADER = TRUE` hace que `INFER_SCHEMA` use la fila de encabezado para obtener nombres; no es compatible con `SKIP_HEADER`.
+- JSON: `STRIP_OUTER_ARRAY = TRUE` expone cada elemento del array exterior como una fila; `STRIP_NULL_VALUES = TRUE` elimina valores nulos del contenido parseado. `COMPRESSION = AUTO` no detecta Brotli: especifica `BROTLI`.
+- `MATCH_BY_COLUMN_NAME` = mapear por nombre. `INCLUDE_METADATA` requiere `MATCH_BY_COLUMN_NAME` y que las columnas destino ya existan. La evolución de esquema requiere `MATCH_BY_COLUMN_NAME`, `ENABLE_SCHEMA_EVOLUTION = TRUE` y `EVOLVE SCHEMA` o `OWNERSHIP` sobre la tabla.
+- `INFER_SCHEMA` + `USING TEMPLATE` permiten crear una tabla según el esquema inferido; no equivalen por sí solos a la evolución automática de una tabla existente.
+- `ERROR_ON_COLUMN_COUNT_MISMATCH = FALSE` permite cargar campos coincidentes: los extras se ignoran y las columnas sin campo reciben `NULL` (si el archivo tiene registros de longitud uniforme).
+- `PATTERN` es una **expresión regular**; en cargas masivas se aplica a la ubicación completa del `FROM`, mientras Snowpipe quita primero los segmentos incluidos en la ruta de la stage. Si `PURGE` no tiene permiso de borrado, el COPY **no falla**.
+- Para identificadores dinámicos puede usarse `IDENTIFIER(variable)`; el valor de `FROM` debe ser literal y no admite una variable SQL directamente.
 - Archivos balanceados: **100–250 MB comprimidos** es una heurística, no un límite universal. Comprimir reduce bytes transferidos; un archivo único grande limita el paralelismo, muchos diminutos agregan overhead.
+- En tablas Iceberg administradas por Snowflake, `LOAD_MODE = FULL_INGEST` lee/re-escribe los archivos; `ADD_FILES_COPY` copia Parquet Iceberg-compatible sin transformación y puede combinarse con `PURGE` para retirar los archivos fuente tras una carga exitosa.
 - COPY_HISTORY: 14 días en INFORMATION_SCHEMA, 365 en ACCOUNT_USAGE.
 
 ### Descarga
-- Formatos: **solo CSV, JSON y Parquet**. JSON requiere **una sola columna** VARIANT u OBJECT.
+- Formatos: **solo CSV, JSON y Parquet**. La descarga JSON requiere una columna de salida `VARIANT`.
 - Por defecto: **varios archivos de 16 MB, sin encabezado**. El máximo es **5 GB** (`SINGLE` + `MAX_FILE_SIZE`).
-- `OVERWRITE` reemplaza archivos; `INCLUDE_QUERY_ID` evita choques de nombres; `PARTITION BY` arma carpetas.
+- `SINGLE = TRUE` genera un solo archivo; `OVERWRITE = TRUE` reemplaza archivos existentes; `HEADER = TRUE` escribe encabezados CSV. `MAX_FILE_SIZE` limita el tamaño objetivo de cada archivo.
+- `PARTITION BY` organiza los archivos en rutas por valor y puede exponer ese valor en los nombres. No se combina con `SINGLE = TRUE`, `OVERWRITE = TRUE` ni `INCLUDE_QUERY_ID = FALSE`.
+- `INCLUDE_QUERY_ID` incluye el ID de consulta en los nombres para evitar colisiones; no lo desactives si necesitas nombres únicos entre descargas.
 
 ### Ingesta automática
 | | COPY | Snowpipe | Snowpipe Streaming |
@@ -275,7 +288,11 @@
 ### Conectividad
 - Una aplicación en un lenguaje → su **driver**. Sin poder instalar drivers → **SQL API (REST)**. Spark → conector con **push-down**.
 - Storage integration: `DESC INTEGRATION` da el **ARN y el External ID** para la trust policy. La lista de **bloqueadas gana**. Una integración sirve para varios stages. Crearla requiere `CREATE INTEGRATION`; usarla, **`USAGE`**.
-- External function → **API integration**. UDF que llama a una API → **external access integration** (network rule `EGRESS` + secret).
+- SQL API: `POST /api/v2/statements` ejecuta SQL; el body puede indicar warehouse, database, schema y role, además de bindings tipados.
+- Una respuesta asíncrona/incompleta puede devolver `202` y un **`statementHandle`**. Consulta su estado con `GET /api/v2/statements/{statementHandle}` o el campo `statementStatusUrl`; no repitas el POST original ni uses el handle como binding.
+- Una solicitud múltiple puede devolver un statement handle individual por sentencia. Mantén el manejo de cada handle por separado.
+- External function → **API integration**. UDF o procedimiento que llama directamente a una API desde Snowflake → **external access integration** (network rule `EGRESS` + secret opcional).
+- No confundas external access integration con API integration: la primera controla la salida desde UDF/procedimientos; la segunda configura una external function para llamar a un servicio remoto.
 - Git → API integration `git_https_api` + secret + `CREATE GIT REPOSITORY`; el repositorio es de **solo lectura** y se actualiza con **`FETCH`**.
 - Errores de pipes y tasks → `ERROR_INTEGRATION` con una notification integration de tipo **QUEUE**.
 
@@ -418,3 +435,40 @@
 ---
 
 > 💪 **Último consejo:** descansá bien. Si dudás entre dos opciones, preguntate cuál **resuelve directamente** el problema con el **menor costo y la menor complejidad**: esa suele ser la correcta. ¡Éxitos en el examen!
+
+---
+
+## ⚠️ ERRORES FRECUENTES REFORZADOS
+
+### Streams
+- **Consultar un stream con `SELECT` no consume ni avanza el offset.** El offset avanza cuando una operación DML confirmada consume los cambios.
+- En un **standard stream**, una fila insertada y luego actualizada aparece como una nueva fila con `METADATA$ISUPDATE = FALSE`; no como varios pares de actualización.
+- En un **standard stream**, una inserción seguida de una eliminación puede quedar fuera del cambio neto. En un **append-only stream**, la inserción puede seguir apareciendo aunque la fila haya sido eliminada.
+- `SYSTEM$STREAM_HAS_DATA` puede devolver `TRUE` como falso positivo. Por eso una tarea puede ejecutarse y luego consultar un stream sin registros.
+- Consumir cambios en un stream es independiente por cada stream: consumir uno no avanza el offset de otro stream sobre la misma tabla.
+
+### Roles y Snowpark
+- `DELETE` permite eliminar filas seleccionadas; `UPDATE` modifica valores.
+- Un stored procedure se ejecuta por defecto como `EXECUTE AS OWNER`; usar `EXECUTE AS CALLER` cambia explícitamente ese comportamiento.
+- En la SQL API, no concatenes valores proporcionados por usuarios: usa bindings tipados.
+- `202` significa que la ejecución continúa; usa el `statementHandle` para consultar el estado y no lo confundas con el `requestId`.
+- `EXTERNAL_OAUTH` autentica tokens externos al presentar llamadas de la SQL API; no reemplaza una external access integration ni una API integration.
+- Una external access integration puede usar `ALLOWED_NETWORK_RULES` y `SECRETS`; una API integration se usa para external functions tradicionales.
+
+### Rendimiento y clustering
+- Un *multi-cluster warehouse* mejora la concurrencia y reduce las esperas por carga; no mejora directamente el pruning de una sola consulta.
+- Para filtros selectivos por rango sobre una tabla mal agrupada, evalúa una *clustering key*; compara microparticiones totales y leídas en el Query Profile.
+- En una clave compuesta, el punto de partida es ordenar las columnas de menor a mayor cardinalidad y validar el beneficio con cargas reales.
+- Para revisar `average_depth` y `overlaps`, usa `SYSTEM$CLUSTERING_INFORMATION`; `QUERY_HISTORY` no sustituye esas métricas.
+
+### JOINs
+- Un pedido con varias líneas y varios pagos puede producir *fanout* aunque exista una condición `JOIN`; no es necesariamente un CROSS JOIN.
+- Para comprobar que un cliente tiene al menos un pedido sin combinar todas las filas relacionadas, usa `EXISTS`, no `CROSS JOIN`.
+- Cuando se sospecha fanout, compara en el Query Profile las filas de entrada de ambas ramas y las filas de salida del JOIN.
+
+### COPY INTO
+- `MATCH_BY_COLUMN_NAME` no se combina con una transformación `SELECT` en `COPY INTO`; hay que elegir correspondencia por nombre o transformación explícita.
+- `FILES` limita los archivos cargados. Cuando se usan junto a `PATTERN`, el patrón no amplía la selección; para aplicar el patrón, omite `FILES`.
+- `FORMAT_NAME` y `TYPE` no deben combinarse en la misma especificación de formato.
+- `INCLUDE_METADATA` requiere `MATCH_BY_COLUMN_NAME`; sus columnas destino deben existir antes de la carga.
+- En `COPY INTO @location`, `PARTITION BY` no se combina con `SINGLE`, `OVERWRITE` ni `INCLUDE_QUERY_ID = FALSE`.
